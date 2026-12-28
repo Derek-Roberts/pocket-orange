@@ -60,7 +60,7 @@ public class Orange extends AccessibilityService {
         if(event.getPackageName()==null)return;
         String pkg=event.getPackageName().toString();
         PairSetup.window(pkg);
-        if(pkg.equals("com.google.android.inputmethod.latin"))return;
+        if(pkg.equals("com.google.android.inputmethod.latin")||pkg.equals("com.android.systemui"))return;
         if(pkg.equals(getPackageName())&&!Status.class.getName().contentEquals(
                 String.valueOf(event.getClassName())))return;
         if(!pkg.equals(foreground)&&pending)release();
