@@ -50,7 +50,7 @@ final class Dashboard extends FrameLayout {
         }
         dimmer=new View(host);
         dimmer.setBackgroundColor(0xa5100e1d);
-        dimmer.setOnClickListener(v->closeSheet());
+        dimmer.setOnClickListener(v->host.requestClose());
         dimmer.setVisibility(GONE);
         rows[0].setFocusedByDefault(true);
         for(int i=0;i<targets.length;i++){
@@ -66,7 +66,14 @@ final class Dashboard extends FrameLayout {
     boolean editing(){return host.editing();}
     boolean editorActive(){return host.active;}
     int selection(){return selected;}
+    private boolean saved;
+    private final Runnable clearSaved=()->{saved=false;invalidate();};
+    void saved(){
+        removeCallbacks(clearSaved);saved=true;invalidate();postDelayed(clearSaved,1600);
+    }
     void select(int index){
+        if(sheet!=null&&host.confirmDiscard(()->select(index)))return;
+        saved=false;
         closeSheet();
         selected=Math.floorMod(index,targets.length);
         result=null;
@@ -74,6 +81,7 @@ final class Dashboard extends FrameLayout {
         host.refresh();
     }
     void showSheet(View v){
+        saved=false;
         if(sheet==null)prior=findFocus();else removeView(sheet);
         sheet=v;
         dimmer.setVisibility(VISIBLE);
@@ -91,6 +99,7 @@ final class Dashboard extends FrameLayout {
     boolean sheetOpen(){return sheet!=null;}
     boolean closeSheet(){
         if(sheet==null)return false;
+        host.clearDraft();
         removeView(sheet);sheet=null;
         dimmer.setVisibility(GONE);
         for(Tile t:rows)t.setFocusable(true);
@@ -141,7 +150,7 @@ final class Dashboard extends FrameLayout {
         if(e.getAction()==KeyEvent.ACTION_DOWN){
             host.showEditor();
             if(id!=selected)select(id);
-            else closeSheet();
+            else host.requestClose();
             if(id==2)host.guardBack();
             pressed=id;
             result="Held";
@@ -234,7 +243,12 @@ final class Dashboard extends FrameLayout {
         String hint=result!=null?result:!on?"Remapping off":!host.service?"Finish setup in Settings":"Tap a button or use L1 / R1";
         if(selected==4)hint=padMode<0?"Mode unavailable on this device":PadHelper.ready()?"Select a mode":"Choose a mode to start setup";
         p.setTextAlign(Paint.Align.RIGHT);
-        text(c,hint,932,535,20,MUTED,false);
+        if(saved){
+            box(c,793,502,142,44,21,0xff1e4646);
+            c.drawLine(813,524,820,531,line(GREEN,3.5f));
+            c.drawLine(820,531,832,517,p);
+            text(c,"Saved",913,532,22,GREEN,true);
+        }else text(c,hint,932,535,20,MUTED,false);
         p.setTextAlign(Paint.Align.LEFT);
         c.restore();
     }

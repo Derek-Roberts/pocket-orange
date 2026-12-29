@@ -127,6 +127,91 @@ public class Status extends Activity {
         scroll.addView(root);
         dashboard.showSheet(scroll);
     }
+    private boolean dirty;
+    private Runnable subBack;
+    private android.app.AlertDialog discard;
+    private Bundle draftState;
+    void clearDraft(){
+        dirty=false;subBack=null;pendingPair=null;draftState=null;
+    }
+    boolean confirmDiscard(Runnable leave){
+        if(!dirty)return false;
+        if(discard!=null)return true;
+        discard=new android.app.AlertDialog.Builder(this)
+            .setTitle("Discard changes?")
+            .setMessage("Your saved settings will stay as they are.")
+            .setNegativeButton("Keep editing",null)
+            .setPositiveButton("Discard",(dialog,which)->{clearDraft();leave.run();}).create();
+        discard.setOnDismissListener(d->discard=null);
+        discard.show();
+        discard.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        return true;
+    }
+    void requestClose(){
+        if(!confirmDiscard(()->dashboard.closeSheet()))dashboard.closeSheet();
+    }
+    private void saved(){
+        dashboard.closeSheet();refresh();dashboard.saved();
+    }
+    private void remember(String type,int... values){
+        draftState=new Bundle();draftState.putString("type",type);draftState.putIntArray("values",values);
+    }
+    private final class Footer {
+        final TextView dot,caption,saveButton;
+        final Runnable submit;
+        Footer(LinearLayout parent,Runnable submit){
+            this.submit=submit;
+            View rule=new View(Status.this);rule.setBackgroundColor(0xff45425a);
+            parent.addView(rule,-1,dp(1));
+            LinearLayout status=row(parent);status.setPadding(dp(4),dp(5),0,dp(6));
+            dot=label(status,"●  ",12,ACCENT,false);
+            caption=label(status,"",12,SUB,false);
+            LinearLayout buttons=row(parent);
+            TextView cancel=label(buttons,"Cancel",16,TEXT,true);
+            cancel.setGravity(Gravity.CENTER);
+            cancel.setLayoutParams(new LinearLayout.LayoutParams(0,dp(46),2));
+            interactive(cancel,0xff39364e,12,Status.this::requestClose);
+            buttons.addView(new Space(Status.this),dp(8),1);
+            saveButton=label(buttons,"✓  Save",17,BG,true);
+            saveButton.setContentDescription("Save");
+            saveButton.setGravity(Gravity.CENTER);
+            saveButton.setLayoutParams(new LinearLayout.LayoutParams(0,dp(46),3));
+        }
+        void update(boolean changed,boolean allowed,String detail){
+            dirty=changed;
+            dot.setVisibility(changed?View.VISIBLE:View.GONE);
+            caption.setText((changed?"Unsaved changes":"No changes")+(detail.isEmpty()?"":"  ·  "+detail));
+            boolean active=allowed&&changed;
+            interactive(saveButton,active?ACCENT:0xff333146,12,()->{if(dirty&&allowed)submit.run();});
+            saveButton.setTextColor(active?BG:0xff9793aa);
+            saveButton.setEnabled(active);saveButton.setFocusable(active);
+        }
+    }
+    private LinearLayout editor(String title){
+        subBack=null;
+        LinearLayout body=sheet(title,this::requestClose,"");
+        body.getChildAt(0).setPadding(dp(10),dp(5),dp(10),dp(5));
+        body.setBackground(surface(0xff201f31,16));body.setClipToOutline(true);
+        return body;
+    }
+    private LinearLayout contents(LinearLayout body){
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(items);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        return items;
+    }
+    private void original(int id){
+        LinearLayout body=editor(id==0?"Other apps":"Assignment");
+        LinearLayout items=contents(body);
+        boolean changed=Orange.mapping(this,id)!=Orange.ORIGINAL;
+        remember("original",id);
+        label(items,id==0?"Home only":"Original",18,TEXT,true).setPadding(dp(8),dp(8),0,dp(6));
+        String hint=id==0?"Orange will go Home outside your hotkey apps.":id==3&&EditorSession.controlling(this)?
+            "Restores AYANEO shortcuts across the device.":"This button will use its device default.";
+        label(items,hint,14,SUB,false).setPadding(dp(8),0,dp(8),dp(8));
+        new Footer(body,()->save(id,Orange.ORIGINAL,0,0)).update(changed,true,"");
+        dashboard.showSheet(body);
+    }
     private void save(int id,int kind,int tap,int hold){
         if(id==3&&kind==Orange.ORIGINAL&&EditorSession.controlling(this)){
             EditorSession.leave(this);
@@ -137,7 +222,7 @@ public class Status extends Activity {
         }
         SharedPreferences.Editor edit=Orange.prefs(this).edit().putInt("map"+id,kind);
         if(kind==Orange.ACTION_PAIR)edit.putInt("tap"+id,tap).putInt("hold"+id,hold);
-        edit.apply();dashboard.closeSheet();refresh();
+        edit.apply();saved();
     }
     private String warning(int id){
         if(id==2)return "Keep Original for Back. Clear Short Press 2 in AYANEO before remapping.";
@@ -170,7 +255,7 @@ public class Status extends Activity {
         if(row==0){
             LinearLayout root=sheet("Assignment",dashboard::closeSheet,warning(id));
             int m=Orange.mapping(this,id);
-            action(root,"Original",m<0?"✓":"",()->save(id,Orange.ORIGINAL,0,0));
+            action(root,"Original",m<0?"✓":"",()->original(id));
             action(root,"Tap and hold",m==0?"✓":"›",()->pair(id,-1));
             if(id==1||id==2){
                 int light=id==1?Orange.BRIGHTER:Orange.DIMMER;
@@ -186,19 +271,36 @@ public class Status extends Activity {
             }
         }else pair(id,row-1);
     }
-    private void keys(int id){
-        LinearLayout root=sheet("Output key",dashboard::closeSheet,warning(id));
+    private void keys(int id){keys(id,id==0?Orange.CODES[Orange.selection(this)]:Orange.mapping(this,id));}
+    private void keys(int id,int initial){
+        LinearLayout body=editor("Output key");
+        LinearLayout root=contents(body);
+        String hint=warning(id);
+        if(!hint.isEmpty())label(root,hint,13,SUB,false).setPadding(dp(4),dp(3),dp(4),dp(8));
         int current=id==0?Orange.CODES[Orange.selection(this)]:Orange.mapping(this,id);
+        int[] selected={initial};
+        Footer footer=new Footer(body,()->{
+            if(id==0){
+                Orange.prefs(this).edit().putInt("output",selected[0]).apply();saved();
+            }else save(id,selected[0],0,0);
+        });
+        List<TextView> marks=new ArrayList<>();
+        Runnable update=()->{
+            remember("key",id,selected[0]);
+            String name="";
+            for(int i=0;i<marks.size();i++){
+                boolean match=Orange.CODES[i]==selected[0];
+                marks.get(i).setText(match?"✓":"");
+                if(match)name=Orange.LABELS[i];
+            }
+            footer.update(selected[0]!=current,true,name);
+        };
         for(int i=0;i<Orange.CODES.length;i++){
             int code=Orange.CODES[i];
-            action(root,Orange.LABELS[i],code==current?"✓":"",()->{
-                if(id==0){
-                    Orange.prefs(this).edit().putInt("output",code).apply();
-                    dashboard.closeSheet();refresh();
-                }else save(id,code,0,0);
-            });
+            LinearLayout item=action(root,Orange.LABELS[i],"",()->{selected[0]=code;update.run();});
+            marks.add((TextView)item.getChildAt(1));
         }
-        present(root);
+        update.run();dashboard.showSheet(body);
     }
     private void pair(int id,int first){
         int[] draft={Orange.action(this,id,false),Orange.action(this,id,true)};
@@ -210,14 +312,18 @@ public class Status extends Activity {
         boolean light=Orange.brightness(draft[0])||Orange.brightness(draft[1]);
         if(Orange.brightness(draft[1]))warning+=" Hold repeats until release.";
         if(Orange.keyIndex(draft[1])>=0)warning+=" Hold for "+seconds(Orange.holdMillis(this))+" to press the key until release.";
-        LinearLayout root=sheet(id==0?"Other apps":"Tap and hold",dashboard::closeSheet,
-            warning.isEmpty()?"Hold actions run after "+seconds(Orange.holdMillis(this))+" while the button is down.":warning);
+        remember("pair",id,draft[0],draft[1]);
+        boolean changed=Orange.mapping(this,id)!=Orange.ACTION_PAIR||draft[0]!=Orange.action(this,id,false)||draft[1]!=Orange.action(this,id,true);
+        LinearLayout body=editor(id==0?"Other apps":"Tap and hold");
+        LinearLayout root=contents(body);
+        label(root,Orange.NAMES[id],13,0xffc5b1ff,true).setPadding(dp(5),dp(1),0,dp(6));
         for(int i=0;i<2;i++){
             int which=i;
-            action(root,i==0?"Tap":"Hold",Orange.title(draft[i]),()->actions(id,draft,which));
+            action(root,i==0?"Tap":"Hold",Orange.title(draft[i])+"  ›",()->actions(id,draft,which));
         }
+        boolean blocked=pad&&!PadHelper.ready()||light&&!Settings.System.canWrite(this);
         if(pad&&!PadHelper.ready()){
-            action(root,"Set up D-pad switch","›",this::padSetup);
+            action(root,"Set up D-pad switch","›",()->padSetup(new int[]{id,draft[0],draft[1]}));
         }else if(light&&!Settings.System.canWrite(this)){
             action(root,"Allow brightness control","›",()->{
                 try{
@@ -232,12 +338,17 @@ public class Status extends Activity {
         }else{
             if(light&&Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS_MODE,-1)!=0)
                 label(root,"Brightness actions pause while adaptive brightness is on.",13,ACCENT,false);
-            action(root,"Save actions","✓",()->save(id,Orange.ACTION_PAIR,draft[0],draft[1]));
+
         }
         if(Orange.brightness(draft[0])&&draft[0]!=draft[1])
             action(root,"Repeat on hold","›",()->{draft[1]=draft[0];pairMenu(id,draft);});
-        if(id==0)action(root,"Home only","Use instead",()->save(id,Orange.ORIGINAL,0,0));
-        present(root);
+        label(root,warning.isEmpty()?"Hold for "+seconds(Orange.holdMillis(this))+" to trigger the second action.":warning.trim(),13,SUB,false)
+            .setPadding(dp(5),0,dp(5),dp(6));
+        if(id==0)action(root,"Home only","Use instead",()->{
+            if(!confirmDiscard(()->original(id)))original(id);
+        }).setPadding(dp(14),dp(7),dp(14),dp(7));
+        new Footer(body,()->save(id,Orange.ACTION_PAIR,draft[0],draft[1])).update(changed,!blocked,blocked?"Setup needed":"");
+        dashboard.showSheet(body);
     }
     private int[] pendingPair;
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -248,9 +359,11 @@ public class Status extends Activity {
         }
     }
     private void actions(int id,int[] draft,int which){
-        LinearLayout root=sheet(which==0?"Tap":"Hold",()->pairMenu(id,draft),"");
+        subBack=()->pairMenu(id,draft);
+        LinearLayout root=sheet(which==0?"Tap":"Hold",subBack,"");
         action(root,which==0?"Send key":"Hold key",Orange.keyIndex(draft[which])>=0?Orange.title(draft[which]):"›",()->{
-            LinearLayout keys=sheet(which==0?"Send key":"Hold key",()->actions(id,draft,which),
+            subBack=()->actions(id,draft,which);
+            LinearLayout keys=sheet(which==0?"Send key":"Hold key",subBack,
                 which==0?"Sends one key on release.":"Starts after the hold delay. Release the button to release the key.");
             for(int k=0;k<Orange.CODES.length;k++){
                 int v=Orange.KEY_BASE+Orange.CODES[k];
@@ -268,37 +381,35 @@ public class Status extends Activity {
         }
         present(root);
     }
-    private void pickApps(){
+    private void pickApps(){pickApps(null);}
+    private void pickApps(Bundle prior){
         PackageManager pm=getPackageManager();
         Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         Map<String,String> names=new HashMap<>();
         for(ResolveInfo app:pm.queryIntentActivities(launcher,0))
             names.put(app.activityInfo.packageName,app.loadLabel(pm).toString());
-        Set<String> selected=new HashSet<>(Orange.apps(this));
+        Set<String> selected=new HashSet<>(prior==null?Orange.apps(this):prior.getStringArrayList("apps"));
         // Keep saved selections visible even if an app is currently unavailable.
         for(String id:selected)names.putIfAbsent(id,id);
         List<String> ids=new ArrayList<>(names.keySet());
         ids.sort(Comparator.comparing((String id)->!selected.contains(id))
             .thenComparing(names::get,String.CASE_INSENSITIVE_ORDER).thenComparing(id->id));
-        LinearLayout body=sheet("Hotkey apps",dashboard::closeSheet,"");
-        GradientDrawable surface=new GradientDrawable();
-        surface.setColor(0xff201f31);surface.setCornerRadius(dp(16));body.setBackground(surface);
-        boolean[] smart={Orange.smart(this)};
+        LinearLayout body=editor("Hotkey apps");
+        boolean[] smart={prior==null?Orange.smart(this):prior.getBoolean("smart")};
         LinearLayout mode=action(body,"Smart Mode","",()->{});
         TextView state=(TextView)mode.getChildAt(1);
-        LinearLayout list=new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroller=new ScrollView(this);
-        scroller.addView(list);
-        body.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout save=action(body,"Save","",()->{
-            Orange.prefs(this).edit().putBoolean("smart",smart[0]).putStringSet("apps",selected).apply();
-            dashboard.closeSheet();refresh();
+        LinearLayout list=contents(body);
+        Footer footer=new Footer(body,()->{
+            Orange.prefs(this).edit().putBoolean("smart",smart[0]).putStringSet("apps",new HashSet<>(selected)).apply();
+            saved();
         });
-        ((LinearLayout.LayoutParams)save.getLayoutParams()).topMargin=dp(5);
         Runnable update=()->{
+            remember("apps");
+            draftState.putStringArrayList("apps",new ArrayList<>(selected));
+            draftState.putBoolean("smart",smart[0]);
             state.setText(smart[0]?"On":"Off");
-            ((TextView)save.getChildAt(1)).setText(smart[0]?selected.size()+" selected":"All apps");
+            footer.update(smart[0]!=Orange.smart(this)||!selected.equals(Orange.apps(this)),true,
+                smart[0]?selected.size()+" selected":"All apps");
         };
         mode.setOnClickListener(v->{smart[0]=!smart[0];update.run();});
         update.run();
@@ -389,12 +500,23 @@ public class Status extends Activity {
         readSettings();
         if(state!=null?state.getBoolean("setup"):!ready())setup();
         else home();
+        Bundle draft=state==null?null:state.getBundle("draft");
+        if(draft!=null&&!showingSetup){
+            int[] v=draft.getIntArray("values");
+            switch(draft.getString("type")){
+                case "key":keys(v[0],v[1]);break;
+                case "apps":pickApps(draft);break;
+                case "pair":pairMenu(v[0],new int[]{v[1],v[2]});break;
+                case "original":original(v[0]);break;
+            }
+        }
     }
     @Override protected void onStart(){
         super.onStart();
         launchCheckPending=!showingSetup;
     }
     @Override protected void onSaveInstanceState(Bundle state){
+        state.putBundle("draft",draftState);
         state.putIntArray("pendingPair",pendingPair);
         state.putBoolean("setup",showingSetup);state.putInt("selected",dashboard.selection());
         super.onSaveInstanceState(state);
@@ -403,11 +525,16 @@ public class Status extends Activity {
         super.onResume();active=true;
         PairSetup.cancel();
         readSettings();
-        if(settingsOpen)settings();else if(showingSetup)setup();else {EditorSession.enter(this);refresh();}
+        if(settingsOpen)settings();else if(showingSetup)setup();else {
+            EditorSession.enter(this);refresh();
+            if(pendingPair!=null&&dashboard.sheetOpen()){
+                int[] d=pendingPair;pendingPair=null;pairMenu(d[0],new int[]{d[1],d[2]});
+            }
+        }
     }
     boolean active,settingsOpen;
     boolean editing(){
-        return active&&(hasWindowFocus()||(info!=null&&info.isShowing()&&info.getWindow().getDecorView().hasWindowFocus()));
+        return active&&(discard!=null||hasWindowFocus()||(info!=null&&info.isShowing()&&info.getWindow().getDecorView().hasWindowFocus()));
     }
     void showEditor(){
         if(info!=null)info.dismiss();
@@ -417,7 +544,10 @@ public class Status extends Activity {
     void guardBack(){suppressBackUntil=android.os.SystemClock.uptimeMillis()+450;}
     @Override public void onBackPressed(){
         if(android.os.SystemClock.uptimeMillis()<suppressBackUntil){suppressBackUntil=0;return;}
-        if(settingsOpen)home();else if(showingSetup)settings();else if(!dashboard.closeSheet())super.onBackPressed();
+        if(settingsOpen)home();else if(showingSetup)settings();
+        else if(subBack!=null)subBack.run();
+        else if(dashboard.sheetOpen())requestClose();
+        else super.onBackPressed();
     }
     private void home(){
         settingsOpen=false;showingSetup=false;
@@ -434,11 +564,15 @@ public class Status extends Activity {
         ime=Orange.enabledIme(this);
         gboard=Orange.GBOARD.equals(Orange.keyboard(this));
     }
-    private void padSetup(){
+    private void padSetup(){padSetup(null);}
+    private void padSetup(int[] resumePair){
         new android.app.AlertDialog.Builder(this).setTitle("Switch D-pad mode")
             .setMessage("Enable Pocket Orange D-pad in Accessibility. Leave its shortcut off. Android grants screen access. The helper uses it only during a switch to select the mode in AYANEO settings. Those screens appear briefly. Return here and tap again to switch.")
             .setNegativeButton("Cancel",null)
-            .setPositiveButton("Accessibility",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).show();
+            .setPositiveButton("Accessibility",(d,w)->{
+                pendingPair=resumePair;
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            }).show();
     }
     private void grayControl(){
         boolean granted=EditorSession.granted(this),enabled=EditorSession.enabled(this);
