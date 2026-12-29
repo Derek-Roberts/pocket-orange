@@ -95,7 +95,7 @@ public class Status extends Activity {
         label(title,"Pocket Orange",21,TEXT,true);
         label(title,"Created by HyperXcess",15,ACCENT,true);
         label(header,version(),13,SUB,false);
-        label(body,"Customize the controls on your KONKR Pocket Block. Remap the orange button, both side buttons and the gray bar with separate shortcuts for taps and holds. Smart Mode lets you choose where the orange button acts as a hotkey and what it does everywhere else.",15,TEXT,false)
+        label(body,ABOUT,15,TEXT,false)
             .setPadding(0,dp(16),0,dp(16));
         action(body,"View on GitHub","↗",()->{
             String url="https://github.com/HyperXcess/pocket-orange";
@@ -482,6 +482,25 @@ public class Status extends Activity {
         dialog.setOnDismissListener(d->info=null);
         dialog.show();
     }
+    private static final String ABOUT="Customize the controls on your KONKR Pocket Block. Remap the orange button, both side buttons and the gray bar with separate shortcuts for taps and holds. Smart Mode lets you choose where the orange button acts as a hotkey and what it does everywhere else.";
+    private void addToObtainium(){
+        try{
+            org.json.JSONObject settings=new org.json.JSONObject().put("about",ABOUT);
+            org.json.JSONObject app=new org.json.JSONObject()
+                .put("id",getPackageName())
+                .put("url","https://github.com/HyperXcess/pocket-orange")
+                .put("author","HyperXcess").put("name","Pocket Orange")
+                .put("categories",new org.json.JSONArray().put("Utilities"))
+                .put("additionalSettings",settings.toString());
+            android.net.Uri link=android.net.Uri.parse("obtainium://app/").buildUpon()
+                .appendPath(app.toString()).build();
+            startActivity(new Intent(Intent.ACTION_VIEW,link));
+        }catch(ActivityNotFoundException | SecurityException unavailable){
+            Toast.makeText(this,"Install Obtainium first, then try again.",Toast.LENGTH_LONG).show();
+        }catch(org.json.JSONException invalid){
+            Toast.makeText(this,"Couldn’t create the Obtainium link.",Toast.LENGTH_SHORT).show();
+        }
+    }
     private void settings(){
         showingSetup=settingsOpen=true;
         EditorSession.leave(this);
@@ -507,6 +526,7 @@ public class Status extends Activity {
         });
         label(root,"Checks GitHub once a day when you open the app. You choose whether to download.",13,SUB,false)
             .setPadding(dp(6),0,dp(6),dp(6));
+        action(root,"Add to Obtainium","↗",this::addToObtainium);
         setContentView(scroll);
     }
     private String quietStatus(){

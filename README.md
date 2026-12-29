@@ -115,7 +115,7 @@ Want a hotkey in games and Home in your frontend? Open **Hotkey apps**, check yo
 
 In **Settings → Updates**, choose **Check for updates** to check GitHub now. **Check on launch** is off by default. Turn it on to check at most once a day after a successful check when you open Pocket Orange. If a newer version is available, choose **View release** or **Later**. Download the APK from the release page and install it over your existing copy to keep your settings. You can also keep using Obtainium.
 
-With Obtainium installed, tap **Add to Obtainium** above to preview an import with the description and **Utilities** category. If you already track Pocket Orange, keep your existing settings. You can edit the description under **Pocket Orange → pencil icon → Additional options → About** and select **Utilities** on the details page.
+With Obtainium installed, tap **Settings → Updates → Add to Obtainium** in Pocket Orange or use the link above to preview an import with the description and **Utilities** category. If you already track Pocket Orange, keep your existing settings. You can edit the description under **Pocket Orange → pencil icon → Additional options → About** and select **Utilities** on the details page.
 
 </details>
 
