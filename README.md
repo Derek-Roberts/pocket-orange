@@ -23,7 +23,7 @@ Choose your emulators under **Hotkey apps** and leave your frontend unchecked. H
 | RetroArch | Hold orange and press a gamepad button | Runs the shortcut you assigned with Ctrl as Hotkey Enable |
 | ARMSX1 | Hold orange and tap Y | Opens Menu / Pause once you bind that combination |
 | Your frontend or another unselected app | Tap orange | Goes Home |
-| Your frontend or another unselected app | Hold orange for 0.6 seconds and release | Opens Recent Apps |
+| Your frontend or another unselected app | Hold orange for 0.6 seconds (default) | Opens Recent Apps |
 
 Prefer a hotkey everywhere? Leave **Smart Mode** off. You can also customize **1**, **2** and the **gray bar** separately.
 
@@ -37,7 +37,7 @@ You'll need **Android 12 or newer** and **Gboard**. Tested on a KONKR Pocket Blo
 4. In **AYANEO Handheld Settings → Controller → Custom Keys**, clear **Short Press =** with the × button to prevent duplicate actions. Leave **Short Press 2** alone for Back.
 5. Turn on **Remapping** in Pocket Orange. Select orange, open **Hotkey apps**, check your emulators and tap **Save**. Bind the shortcut in each emulator using the examples below.
 
-**Try it outside the editor.** Open Android Settings and tap orange to go Home. From Home, hold orange for a second and release to see Recent Apps. If both presses go Home, check **Other apps → Tap → Home** and **Hold → Recent Apps**, then choose **Save actions**. Updates preserve saved choices, including **Home only**.
+**Try it outside the editor.** Open Android Settings and tap orange to go Home. From Home, hold orange until Recent Apps appears, then release. If both presses go Home, check **Other apps → Tap → Home** and **Hold → Recent Apps**, then choose **Save actions**. Updates preserve saved choices, including **Home only**.
 
 ## Bind a shortcut
 
@@ -81,13 +81,14 @@ Use the D-pad to navigate the tiles, A to select and B to go back. Open **Settin
 
 With **Orange** selected, use **Output key** to pick your hotkey, **Hotkey apps** to choose where it works and **Other apps** to set the other actions in Smart Mode. For **1**, **2** or the **gray bar**, open **Assignment** or tap a gesture tile directly.
 
-* **Tap and hold** lets you choose Home, Recent Apps, Back, Notifications, Quick Settings or Disabled separately for each gesture. Select **Save actions** to apply both. Actions run on release. A hold starts at 600 ms. Recent Apps opens Android’s app switcher.
+* **Tap and hold** lets you choose Home, Recent Apps, Back, Notifications, Quick Settings or Disabled separately for each gesture. Select **Save actions** to apply both. Taps run on release. Hold actions run once while the button is down. Releasing afterward does nothing. Recent Apps opens Android’s app switcher.
+* **Settings → Advanced → Hold duration** sets the delay for all four buttons using Tap and hold. Choose Fast (0.4 s), Normal (0.6 s, default), Slow (0.8 s) or Extended (1.0 s). This leaves your assignments and held hotkeys unchanged.
 * **Held key** assigns one output to 1, 2 or the gray bar for the duration of a press. Picking a key applies it immediately. Bind it in your emulator. Only one generated key can be held at a time. You can combine it with a physical gamepad button.
 * **Assignment → Original** returns a button to its firmware behavior. For orange, **Other apps → Home only** restores Home outside hotkey apps.
 
 ### Two example layouts
 
-**Orange for games and navigation** — Enable Smart Mode and select your emulators. Outside those apps, tap orange for Home or hold it for at least 0.6 seconds and release for Recent Apps. Orange remains a held key in selected apps even on long presses.
+**Orange for games and navigation** — Enable Smart Mode and select your emulators. Outside those apps, tap orange for Home or hold it until Recent Apps opens. Orange remains a held key in selected apps even on long presses.
 
 **Dedicated hotkey everywhere** — Turn off Smart Mode in **Hotkey apps** and save. Under **1 · Mode → Assignment → Tap and hold**, save **Tap → Home** and **Hold → Recent Apps**. Leave 2 on Original for Back and choose your orange key under **Output key**.
 
@@ -108,7 +109,7 @@ Keep AYANEO **Short Press =** cleared in all modes. To restore the firmware acti
 Want a hotkey in games and Home in your frontend? Open **Hotkey apps**, check your emulators or games and press **Save**. Checking an app turns on **Smart Mode**. Leave your frontend unchecked.
 
 * **Selected apps** get your output key, including in menus. Hold orange to use a combination.
-* **Everywhere else** a tap opens **Home** by default. Hold orange for at least 0.6 seconds and release to open **Recent Apps**. Both actions run on release.
+* **Everywhere else** a tap opens **Home** by default. Hold orange to open **Recent Apps** while the button is still down.
 * **Updating to 5.2.1** applies this default if you never saved an outside-app mapping. Saved choices, including **Home only**, stay in place. If a hold still opens Home, select **Orange → Other apps**, choose **Tap → Home** and **Hold → Recent Apps**, then tap **Save actions**. Test from the Android Home screen with your launcher unchecked in **Hotkey apps**.
 * **Clear selection → Save** applies your outside-app actions everywhere. To use the hotkey everywhere again, turn **Smart Mode** off and save. Switching it off keeps your list. Fresh installs and upgrades from 3.0 start with the hotkey everywhere.
 

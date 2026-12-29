@@ -186,7 +186,7 @@ public class Status extends Activity {
     private void pairMenu(int id,int[] draft){
         String warning=warning(id);
         LinearLayout root=sheet(id==0?"Other apps":"Tap and hold",dashboard::closeSheet,
-            warning.isEmpty()?"Hold for 0.6 seconds, then release.":warning);
+            warning.isEmpty()?"Hold actions run after "+seconds(Orange.holdMillis(this))+" while the button is down.":warning);
         for(int i=0;i<2;i++){
             int which=i;
             action(root,i==0?"Tap":"Hold",Orange.ACTIONS[draft[i]],()->actions(id,draft,which));
@@ -398,6 +398,31 @@ public class Status extends Activity {
         popup.show();
         popup.getWindow().setLayout(Math.min(dp(460),getResources().getDisplayMetrics().widthPixels-dp(30)),-2);
     }
+    private String seconds(int ms){return (ms/1000)+"."+((ms/100)%10)+" s";}
+    private void holdDuration(){
+        android.app.Dialog dialog=new android.app.Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        info=dialog;
+        dialog.setOnDismissListener(d->info=null);
+        LinearLayout body=sheet("Hold duration",dialog::dismiss,
+            "Applies to all Tap and hold actions. Hotkeys stay down until you release them.");
+        String[] names={"Fast","Normal (default)","Slow","Extended"};
+        int current=Orange.holdMillis(this);
+        for(int i=0;i<Orange.HOLD_TIMES.length;i++){
+            int ms=Orange.HOLD_TIMES[i];
+            action(body,names[i],(current==ms?"✓  ":"")+seconds(ms),()->{
+                Orange.prefs(this).edit().putInt("holdMillis",ms).apply();
+                dialog.dismiss();
+                settings();
+            });
+        }
+        ScrollView scroll=new ScrollView(this);
+        scroll.setBackgroundColor(BG);
+        scroll.addView(body);
+        dialog.setContentView(scroll);
+        dialog.show();
+        dialog.getWindow().setLayout(Math.min(dp(420),getResources().getDisplayMetrics().widthPixels-dp(28)),-2);
+    }
     private void settings(){
         showingSetup=settingsOpen=true;
         EditorSession.leave(this);
@@ -411,6 +436,8 @@ public class Status extends Activity {
         action(root,"Android setup",ready()?"Ready   ›":"Finish setup   ›",this::setup);
         action(root,"Prevent gray-bar flash",quietStatus()+"   ›",this::quietSetup);
         action(root,"About Pocket Orange",version()+"   ›",this::about);
+        label(root,"Advanced",14,SUB,true).setPadding(dp(6),dp(10),0,dp(6));
+        action(root,"Hold duration",seconds(Orange.holdMillis(this))+"   ›",this::holdDuration);
         setContentView(scroll);
     }
     private String quietStatus(){

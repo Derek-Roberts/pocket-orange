@@ -63,12 +63,15 @@ public class Orange extends AccessibilityService {
         if(pkg.equals("com.google.android.inputmethod.latin")||pkg.equals("com.android.systemui"))return;
         if(pkg.equals(getPackageName())&&!Status.class.getName().contentEquals(
                 String.valueOf(event.getClassName())))return;
-        if(!pkg.equals(foreground)&&pending)release();
+        if(!pkg.equals(foreground)){
+            if(pending)release();
+            for(Press b:buttons)b.cancelAction();
+        }
         foreground=pkg;
         if(pkg.equals("com.ayaneo.home")&&panelHost!=null&&"android.view.ViewGroup".contentEquals(String.valueOf(event.getClassName())))maybeDismiss();
     }
     @Override public void onInterrupt(){release();for(Press b:buttons)b.clear();}
-    @Override public void onDestroy(){if(PairSetup.service==this){PairSetup.cancel();PairSetup.service=null;}release();super.onDestroy();}
+    @Override public void onDestroy(){if(PairSetup.service==this){PairSetup.cancel();PairSetup.service=null;}onInterrupt();super.onDestroy();}
     private boolean switchIme(String id){
         try{return getSoftKeyboardController().switchToInputMethod(id);}
         catch(IllegalStateException | SecurityException unavailable){return false;}
@@ -111,14 +114,36 @@ public class Orange extends AccessibilityService {
         for(int i=0;i<CODES.length;i++)if(CODES[i]==m)return LABELS[i];
         return "Unknown";
     }
+    static final int[] HOLD_TIMES={400,600,800,1000};
+    static int holdMillis(Context c){
+        int saved=prefs(c).getInt("holdMillis",600);
+        for(int ms:HOLD_TIMES)if(saved==ms)return ms;
+        return 600;
+    }
     // Decide on key-down. A release can never be routed to a second app.
-    private final class Press {
+    private final class Press implements Runnable {
         final int id;
         long down=-1;
         String origin;
         int kind;
         Press(int id){this.id=id;}
-        void clear(){down=-1;origin=null;}
+        int threshold;
+        boolean armed;
+        // Keep ownership of the key-up after dispatch or a change of app.
+        void cancelAction(){armed=false;h.removeCallbacks(this);}
+        void clear(){cancelAction();down=-1;origin=null;}
+        @Override public void run(){dispatch(true);}
+        private void dispatch(boolean isHold){
+            if(!armed)return;
+            cancelAction();
+            if(!origin.equals(foreground)||!available()||mapping(Orange.this,id)!=ACTION_PAIR
+                    ||(id==0&&!useHome(Orange.this,foreground))||(preview!=null&&preview.editing()))return;
+            int command=GLOBALS[action(Orange.this,id,isHold)];
+            if(command!=0){
+                if(pending)release();
+                performGlobalAction(command);
+            }
+        }
         boolean handle(KeyEvent e){
             if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
                 clear();
@@ -129,22 +154,21 @@ public class Orange extends AccessibilityService {
                 origin=foreground;
                 if(kind==ORIGINAL)performGlobalAction(GLOBAL_ACTION_HOME);
                 else if(kind>0)beginKey(this,e,kind);
+                else if(kind==ACTION_PAIR){
+                    threshold=holdMillis(Orange.this);
+                    armed=true;
+                    h.postAtTime(this,down+threshold);
+                }
                 return true;
             }
             if(down<0)return false;
             if(e.getAction()==KeyEvent.ACTION_UP){
                 long duration=e.getEventTime()-down;
-                boolean sameApp=origin.equals(foreground);
-                clear();
                 if(kind>0&&owner==this)endKey(e);
-                if(kind==ACTION_PAIR&&!e.isCanceled()&&sameApp&&duration>=0&&duration<60000
-                        &&available()&&mapping(Orange.this,id)==kind){
-                    int command=GLOBALS[action(Orange.this,id,duration>=600)];
-                    if(command!=0){
-                        if(pending)release();
-                        performGlobalAction(command);
-                    }
-                }
+                // Fall back to event time if key-up arrived before a delayed callback.
+                if(armed&&!e.isCanceled()&&duration>=0&&duration<60000)
+                    dispatch(duration>=threshold);
+                clear();
             }
             return true;
         }
