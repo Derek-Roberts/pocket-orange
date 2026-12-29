@@ -111,8 +111,8 @@ final class Dashboard extends FrameLayout {
                 rows[1].update("Output key",Orange.summary(host,selected),R.drawable.tile_keyboard,2);
                 rows[2].update("On release","Release key",R.drawable.tile_clock,1);
             }else{
-                rows[1].update("Tap",orig?"Device default":Orange.ACTIONS[Orange.action(host,selected,false)],R.drawable.tile_tap,2);
-                rows[2].update("Hold",orig?"Device default":Orange.ACTIONS[Orange.action(host,selected,true)],R.drawable.tile_clock,1);
+                rows[1].update("Tap",orig?"Device default":Orange.title(Orange.action(host,selected,false)),R.drawable.tile_tap,2);
+                rows[2].update("Hold",orig?"Device default":Orange.title(Orange.action(host,selected,true)),R.drawable.tile_clock,1);
             }
         }
         rows[3].update("Settings",ready?"Ready":"Finish setup",R.drawable.tile_swap,0);

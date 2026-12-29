@@ -134,7 +134,7 @@ public class Status extends Activity {
     }
     private String warning(int id){
         if(id==2)return "Keep Original for Back. Clear Short Press 2 in AYANEO before remapping.";
-        if(id==3)return "Experimental. AYANEO may still open its panel.";
+        if(id==3)return "AYANEO also handles gray. Its panel or Space can interrupt your action.";
         return "";
     }
     void openTile(int id,int row){
@@ -155,6 +155,10 @@ public class Status extends Activity {
             int m=Orange.mapping(this,id);
             action(root,"Original",m<0?"✓":"",()->save(id,Orange.ORIGINAL,0,0));
             action(root,"Tap and hold",m==0?"✓":"›",()->pair(id,-1));
+            if(id==1||id==2){
+                int light=id==1?Orange.BRIGHTER:Orange.DIMMER;
+                action(root,Orange.title(light),"Hold to repeat  ›",()->pairMenu(id,new int[]{light,light}));
+            }
             action(root,"Held key",m>0?"✓":"›",()->keys(id));
             present(root);
         }else if(Orange.mapping(this,id)>0){
@@ -185,19 +189,57 @@ public class Status extends Activity {
     }
     private void pairMenu(int id,int[] draft){
         String warning=warning(id);
+        boolean light=Orange.brightness(draft[0])||Orange.brightness(draft[1]);
+        if(Orange.brightness(draft[1]))warning+=" Hold repeats until release.";
+        if(Orange.keyIndex(draft[1])>=0)warning+=" Hold for "+seconds(Orange.holdMillis(this))+" to press the key until release.";
         LinearLayout root=sheet(id==0?"Other apps":"Tap and hold",dashboard::closeSheet,
             warning.isEmpty()?"Hold actions run after "+seconds(Orange.holdMillis(this))+" while the button is down.":warning);
         for(int i=0;i<2;i++){
             int which=i;
-            action(root,i==0?"Tap":"Hold",Orange.ACTIONS[draft[i]],()->actions(id,draft,which));
+            action(root,i==0?"Tap":"Hold",Orange.title(draft[i]),()->actions(id,draft,which));
         }
-        action(root,"Save actions","✓",()->save(id,Orange.ACTION_PAIR,draft[0],draft[1]));
+        if(light&&!Settings.System.canWrite(this)){
+            action(root,"Allow brightness control","›",()->{
+                try{
+                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                        android.net.Uri.parse("package:"+getPackageName())),55);
+                    pendingPair=new int[]{id,draft[0],draft[1]};
+                }catch(ActivityNotFoundException|SecurityException missing){
+                    Toast.makeText(this,"Open Android Settings → Modify system settings",Toast.LENGTH_LONG).show();
+                }
+            });
+            label(root,"Allow Pocket Orange to modify system settings, then return to save.",13,SUB,false);
+        }else{
+            if(light&&Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS_MODE,-1)!=0)
+                label(root,"Brightness actions pause while adaptive brightness is on.",13,ACCENT,false);
+            action(root,"Save actions","✓",()->save(id,Orange.ACTION_PAIR,draft[0],draft[1]));
+        }
+        if(Orange.brightness(draft[0])&&draft[0]!=draft[1])
+            action(root,"Repeat on hold","›",()->{draft[1]=draft[0];pairMenu(id,draft);});
         if(id==0)action(root,"Home only","Use instead",()->save(id,Orange.ORIGINAL,0,0));
         present(root);
     }
+    private int[] pendingPair;
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==55&&pendingPair!=null){
+            int[] d=pendingPair;pendingPair=null;
+            pairMenu(d[0],new int[]{d[1],d[2]});
+        }
+    }
     private void actions(int id,int[] draft,int which){
         LinearLayout root=sheet(which==0?"Tap":"Hold",()->pairMenu(id,draft),"");
+        action(root,which==0?"Send key":"Hold key",Orange.keyIndex(draft[which])>=0?Orange.title(draft[which]):"›",()->{
+            LinearLayout keys=sheet(which==0?"Send key":"Hold key",()->actions(id,draft,which),
+                which==0?"Sends one key on release.":"Starts after the hold delay. Release the button to release the key.");
+            for(int k=0;k<Orange.CODES.length;k++){
+                int v=Orange.KEY_BASE+Orange.CODES[k];
+                action(keys,Orange.LABELS[k],draft[which]==v?"✓":"",()->{draft[which]=v;pairMenu(id,draft);});
+            }
+            present(keys);
+        });
         for(int i=0;i<Orange.ACTIONS.length;i++){
+            if(i==Orange.RETRO_BACK&&which!=0)continue;
             int value=i;
             action(root,Orange.ACTIONS[i],draft[which]==i?"✓":"",()->{
                 draft[which]=value;pairMenu(id,draft);
@@ -294,7 +336,7 @@ public class Status extends Activity {
                 dashboard.select(dashboard.selection()+(k==KeyEvent.KEYCODE_BUTTON_L1?-1:1));
             return true;
         }
-        if(!showingSetup&&dashboard!=null&&enabled()&&k==Orange.CODES[Orange.selection(this)])return true;
+        if(k!=KeyEvent.KEYCODE_BUTTON_A&&k!=KeyEvent.KEYCODE_BUTTON_B&&!showingSetup&&dashboard!=null&&enabled()&&k==Orange.CODES[Orange.selection(this)])return true;
         return super.dispatchKeyEvent(e);
     }
     @Override public void onWindowFocusChanged(boolean focused){
@@ -314,6 +356,7 @@ public class Status extends Activity {
     }
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        if(state!=null)pendingPair=state.getIntArray("pendingPair");
         EditorSession.recover(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -328,6 +371,7 @@ public class Status extends Activity {
         launchCheckPending=!showingSetup;
     }
     @Override protected void onSaveInstanceState(Bundle state){
+        state.putIntArray("pendingPair",pendingPair);
         state.putBoolean("setup",showingSetup);state.putInt("selected",dashboard.selection());
         super.onSaveInstanceState(state);
     }

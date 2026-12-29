@@ -18,9 +18,11 @@ public class Orange extends AccessibilityService {
         KeyEvent.KEYCODE_F1,KeyEvent.KEYCODE_F2,KeyEvent.KEYCODE_F3,KeyEvent.KEYCODE_F4,
         KeyEvent.KEYCODE_F5,KeyEvent.KEYCODE_F6,KeyEvent.KEYCODE_F7,KeyEvent.KEYCODE_F8,
         KeyEvent.KEYCODE_F9,KeyEvent.KEYCODE_F10,KeyEvent.KEYCODE_F11,KeyEvent.KEYCODE_F12,
-        KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_BUTTON_C,KeyEvent.KEYCODE_BUTTON_THUMBL};
+        KeyEvent.KEYCODE_C,KeyEvent.KEYCODE_BUTTON_C,KeyEvent.KEYCODE_BUTTON_THUMBL,
+        KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B};
     static final String[] LABELS={"Ctrl (left)","Ctrl (right)","Shift (right)",
-        "F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12","C (keyboard)","C (gamepad)","L3 (gamepad)"};
+        "F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12","C (keyboard)","C (gamepad)","L3 (gamepad)",
+        "A (gamepad)","B (gamepad)"};
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("button",MODE_PRIVATE);}
     static boolean smart(Context c){return prefs(c).getBoolean("smart",false);}
     static java.util.Set<String> apps(Context c){
@@ -92,10 +94,52 @@ public class Orange extends AccessibilityService {
             !getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
     static final String[] NAMES={"Orange outside hotkey apps","1  ·  Mode","2  ·  Side","Gray bar  ·  AYANEO"};
-    static final String[] ACTIONS={"Home","Recent Apps","Back","Notifications","Quick Settings","Disabled"};
+    static final String[] ACTIONS={"Home","Recent Apps","Back","Notifications","Quick Settings","Disabled","Brightness up","Brightness down","AYA Space","Back (B in RetroArch)"};
     static final int[] GLOBALS={GLOBAL_ACTION_HOME,GLOBAL_ACTION_RECENTS,GLOBAL_ACTION_BACK,
         GLOBAL_ACTION_NOTIFICATIONS,GLOBAL_ACTION_QUICK_SETTINGS,0};
     static final int ORIGINAL=-1, ACTION_PAIR=0;
+    // IDs 0..5 and all existing map/output preferences retain their 5.4 meanings.
+    static final int BRIGHTER=6,DIMMER=7,SPACE=8,RETRO_BACK=9,KEY_BASE=1000;
+    static boolean brightness(int a){return a==BRIGHTER||a==DIMMER;}
+    static int keyIndex(int a){
+        for(int i=0;i<CODES.length;i++)if(a==KEY_BASE+CODES[i])return i;
+        return -1;
+    }
+    static String title(int a){
+        int k=keyIndex(a);
+        return k>=0?LABELS[k]:a>=0&&a<ACTIONS.length?ACTIONS[a]:"Disabled";
+    }
+    static int resolveAction(int value,String app){
+        if(value!=RETRO_BACK)return value;
+        return app.equals("com.retroarch")||app.startsWith("com.retroarch.")?
+            KEY_BASE+KeyEvent.KEYCODE_BUTTON_B:2;
+    }
+    static int level(int current,int action){
+        // Never increase a dim screen when the user requests less light.
+        return action==BRIGHTER?Math.min(255,current+13):Math.min(current,Math.max(5,current-13));
+    }
+    private boolean adjust(int action,Press button){
+        ContentResolver r=getContentResolver();
+        try{
+            if(!Settings.System.canWrite(this)||
+                Settings.System.getInt(r,Settings.System.SCREEN_BRIGHTNESS_MODE,-1)!=Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)return false;
+            int value=Settings.System.getInt(r,Settings.System.SCREEN_BRIGHTNESS,-1);
+            if(value<0||value>255)return false;
+            // Firmware may impose a lower ceiling. Stop if the last step made no progress.
+            if(button.lastLevel>=0&&(action==BRIGHTER?value<=button.lastLevel:value>=button.lastLevel))return false;
+            button.lastLevel=value;
+            int next=level(value,action);
+            return next!=value&&Settings.System.putInt(r,Settings.System.SCREEN_BRIGHTNESS,next);
+        }catch(SecurityException denied){return false;}
+    }
+    private void launchSpace(){
+        try{
+            startActivity(new Intent().setClassName("com.ayaneo.home","com.ayaneo.space.ui.global.SpaceActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS));
+        }catch(ActivityNotFoundException|SecurityException unavailable){
+            android.widget.Toast.makeText(Orange.this,"AYA Space unavailable",android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
     static int mapping(Context c,int id){
         // Orange reaches this route only outside hotkey apps in Smart Mode.
         // An explicit Home only choice stores ORIGINAL and must win on upgrade.
@@ -109,7 +153,7 @@ public class Orange extends AccessibilityService {
         if(m==ORIGINAL)return id==0?"Home":"Original";
         if(m==ACTION_PAIR){
             int a=action(c,id,false),b=action(c,id,true);
-            return ACTIONS[a]+(a==b?"":" / "+ACTIONS[b]);
+            return title(a)+(a==b?"":" / "+title(b));
         }
         for(int i=0;i<CODES.length;i++)if(CODES[i]==m)return LABELS[i];
         return "Unknown";
@@ -128,17 +172,35 @@ public class Orange extends AccessibilityService {
         int kind;
         Press(int id){this.id=id;}
         int threshold;
-        boolean armed;
-        // Keep ownership of the key-up after dispatch or a change of app.
+        boolean armed,repeated;
+        int tap,hold,lastLevel;
         void cancelAction(){armed=false;h.removeCallbacks(this);}
         void clear(){cancelAction();down=-1;origin=null;}
-        @Override public void run(){dispatch(true);}
-        private void dispatch(boolean isHold){
-            if(!armed)return;
+        boolean valid(){
+            return armed&&origin.equals(foreground)&&available()&&mapping(Orange.this,id)==ACTION_PAIR
+                &&(id!=0||useHome(Orange.this,foreground))&&(preview==null||!preview.editing())
+                &&tap==action(Orange.this,id,false)&&hold==action(Orange.this,id,true);
+        }
+        @Override public void run(){
+            if(!valid()||SystemClock.uptimeMillis()-down>=60000){cancelAction();return;}
+            if(brightness(hold)){
+                repeated=true;
+                if(adjust(hold,this))h.postDelayed(this,140);
+                else cancelAction();
+            }else dispatch(hold);
+        }
+        void dispatch(int value){
+            if(!valid()){cancelAction();return;}
             cancelAction();
-            if(!origin.equals(foreground)||!available()||mapping(Orange.this,id)!=ACTION_PAIR
-                    ||(id==0&&!useHome(Orange.this,foreground))||(preview!=null&&preview.editing()))return;
-            int command=GLOBALS[action(Orange.this,id,isHold)];
+            value=resolveAction(value,origin);
+            if(brightness(value)){adjust(value,this);return;}
+            if(keyIndex(value)>=0){beginKey(this,SystemClock.uptimeMillis(),value-KEY_BASE);return;}
+            if(value==SPACE){
+                if(pending)release();
+                launchSpace();
+                return;
+            }
+            int command=value>=0&&value<GLOBALS.length?GLOBALS[value]:0;
             if(command!=0){
                 if(pending)release();
                 performGlobalAction(command);
@@ -153,10 +215,13 @@ public class Orange extends AccessibilityService {
                 down=e.getEventTime();
                 origin=foreground;
                 if(kind==ORIGINAL)performGlobalAction(GLOBAL_ACTION_HOME);
-                else if(kind>0)beginKey(this,e,kind);
+                else if(kind>0)beginKey(this,e.getDownTime(),kind);
                 else if(kind==ACTION_PAIR){
                     threshold=holdMillis(Orange.this);
-                    armed=true;
+                    tap=action(Orange.this,id,false);
+                    hold=action(Orange.this,id,true);
+                    lastLevel=-1;repeated=false;armed=true;
+                    if(tap==hold&&brightness(tap))adjust(tap,this);
                     h.postAtTime(this,down+threshold);
                 }
                 return true;
@@ -164,10 +229,15 @@ public class Orange extends AccessibilityService {
             if(down<0)return false;
             if(e.getAction()==KeyEvent.ACTION_UP){
                 long duration=e.getEventTime()-down;
-                if(kind>0&&owner==this)endKey(e);
+
                 // Fall back to event time if key-up arrived before a delayed callback.
-                if(armed&&!e.isCanceled()&&duration>=0&&duration<60000)
-                    dispatch(duration>=threshold);
+                if(armed&&!e.isCanceled()&&duration>=0&&duration<60000){
+                    // A repeating hold has already run. Never send another step on release.
+                    if(duration>=threshold){
+                        if(!brightness(hold)||!repeated)dispatch(hold);
+                    }else if(!(tap==hold&&brightness(tap))&&!repeated)dispatch(tap);
+                }
+                if(owner==this)endKey(e);
                 clear();
             }
             return true;
@@ -230,12 +300,12 @@ public class Orange extends AccessibilityService {
             h.postDelayed(finish,Math.max(0,55-(SystemClock.uptimeMillis()-delivered)));
         }
     }
-    private void beginKey(Press button,KeyEvent e,int output){
+    private void beginKey(Press button,long time,int output){
         // One keyboard connection. Do not interrupt a held modifier with another output.
         if(pending&&held&&owner!=button)return;
         if(pending)release();
         if(!GBOARD.equals(keyboard(this))||!enabledIme(this))return;
-        start=e.getDownTime();
+        start=time;
         code=output;
         device=!Keys.gamepad(code)&&foreground.startsWith("com.retroarch")?-1:Keys.controller();
         if(!switchIme(POCKET))return;

@@ -19,10 +19,12 @@ public class Keys extends InputMethodService{
   return -1;
  }
  static boolean gamepad(int code){
-  return code==KeyEvent.KEYCODE_BUTTON_C||code==KeyEvent.KEYCODE_BUTTON_THUMBL;
+  return code==KeyEvent.KEYCODE_BUTTON_A||code==KeyEvent.KEYCODE_BUTTON_B||code==KeyEvent.KEYCODE_BUTTON_C||code==KeyEvent.KEYCODE_BUTTON_THUMBL;
  }
  static int scan(int code){
   if(code==KeyEvent.KEYCODE_C)return 46;
+  if(code==KeyEvent.KEYCODE_BUTTON_A)return 304;
+  if(code==KeyEvent.KEYCODE_BUTTON_B)return 305;
   if(code==KeyEvent.KEYCODE_BUTTON_C)return 306;
   if(code==KeyEvent.KEYCODE_BUTTON_THUMBL)return 317;
   if(code==113)return 29;

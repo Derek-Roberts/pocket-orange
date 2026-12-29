@@ -14,6 +14,10 @@ Use the orange button as a **hotkey in your emulators** and keep **Home and Rece
   <img src="art/mode.png" width="49%" alt="Side button 1 selected with separate assignment, tap and hold controls">
 </p>
 
+**New in 5.5.0** · [Brightness controls](#brightness-controls) · [Separate tap and hold keys](#separate-tap-and-hold-keys) · [RetroArch Back](#retroarch-back) · [Gray bar limitations](#gray-bar-setup)
+
+Install over your existing copy to keep your mappings. All new assignments are opt-in.
+
 ## Smart Mode
 
 Choose your emulators under **Hotkey apps** and leave your frontend unchecked. Here's what the default layout does with Smart Mode on.
@@ -39,6 +43,38 @@ You'll need **Android 12 or newer** and **Gboard**. Tested on a KONKR Pocket Blo
 
 **Try it outside the editor.** Open Android Settings and tap orange to go Home. From Home, hold orange until Recent Apps appears, then release. If both presses go Home, check **Other apps → Tap → Home** and **Hold → Recent Apps**, then choose **Save actions**. Updates preserve saved choices, including **Home only**.
 
+## Set up the new controls
+
+### Brightness controls
+
+1. In Pocket Orange, select **1 → Assignment → Brightness up**. This fills in both Tap and Hold. Review the two actions before saving.
+2. If prompted, tap **Allow brightness control**, allow Pocket Orange to modify system settings in Android, then go back and tap **Save actions**. This permission is only needed for brightness. Pocket Orange leaves adaptive brightness alone, so switch to manual brightness to use these actions.
+3. If **Short Press 2** is assigned to Back in **AYANEO Handheld Settings → Controller → Custom Keys**, clear it before remapping 2 to avoid triggering both actions. Note the old assignment so you can restore it later.
+4. Select **2 → Assignment → Brightness down → Save actions**. Leave Pocket Orange and try both buttons in Android Settings.
+
+Tap for one step. Hold to keep adjusting after the delay in **Settings → Hold duration**. Release to stop. To reverse the directions or use another button, choose a brightness action under **Tap**, select **Repeat on hold**, then save. You can also give Tap a different job and put brightness only on Hold.
+
+### Separate tap and hold keys
+
+For example, give side button 1 a quick F12 shortcut and a held Ctrl modifier.
+
+1. Select **1 → Assignment → Tap and hold**.
+2. Choose **Tap → Send key → F12**, then **Hold → Hold key → Ctrl (left)**.
+3. Tap **Save actions**. In your emulator, bind each key to the command you want.
+4. Tap and release for F12. For a combo, hold 1 past the delay (0.6 seconds by default), press the other button, then release 1 to release Ctrl.
+
+You can mix keys and Android actions, such as **Tap → Back** and **Hold → Recent Apps**. To press a key immediately with no tap action, choose **Assignment → Held key** instead. For orange, edit **Other apps** with Smart Mode on. See [gray bar limitations](#gray-bar-setup) before assigning the gray bar.
+
+### RetroArch Back
+
+If Android Back does nothing in RetroArch's menus, try **Back (B in RetroArch)**. This optional tap action sends gamepad B in RetroArch and Android Back elsewhere. It leaves the existing **Back** action unchanged.
+
+1. To use orange for navigation, open **Orange → Hotkey apps**, turn **Smart Mode** on, uncheck RetroArch and tap **Save**. This gives up the orange hotkey in RetroArch. To keep that hotkey, leave RetroArch checked and use a side button under **Assignment → Tap and hold** instead.
+2. Open **Orange → Other apps** if using orange. Choose **Tap → Back (B in RetroArch)** and **Hold → Recent Apps** or **Home**. Tap **Save actions**. Orange uses these actions in every unchecked app.
+3. Test from RetroArch’s **Load Core** screen. On our Pocket Block, tapping orange returned to **Main Menu** without a virtual controller warning.
+
+**During gameplay this also sends B.** Check your game bindings. If you swapped confirm and cancel, you can assign **Tap → Send key → A (gamepad)** instead. That choice sends A in every app where the assignment applies.
+
 ## Settings
 
 Open **Settings** from the dashboard. **Controls** lets you switch remapping on or off, manage the gray bar and check Android setup. Under **Updates**, you can check GitHub or open Pocket Orange directly in Obtainium.
@@ -62,7 +98,7 @@ Open **Controls → Hotkeys → Menu / Pause**. Hold orange, tap Y and release o
 <details>
 <summary><strong>Other apps, supported keys and tested combinations</strong></summary>
 
-1. In Pocket Orange, choose **Output key**. Choose left or right Ctrl, right Shift, F1–F12, keyboard C, gamepad C or L3. Gamepad Tester recognized gamepad C and L3. Individual emulators may ignore synthesized gamepad inputs. Left Ctrl is the default. Choose a key that does not conflict with shortcuts you already use.
+1. In Pocket Orange, choose **Output key**. Choose left or right Ctrl, right Shift, F1–F12, keyboard C, or gamepad A, B, C or L3. Gamepad Tester recognized gamepad C and L3. Individual emulators may ignore synthesized gamepad inputs. Left Ctrl is the default. Choose a key that does not conflict with shortcuts you already use.
 2. In the target app, open its controls or hotkeys menu and select the command you want.
 3. **For one button**, press orange and release it. **For a combination**, hold orange, wait a moment for the keyboard to switch, press the second button and release orange last. The app must support combinations.
 4. Save the binding in that app and test it. Start with a harmless command such as opening a menu.
@@ -91,7 +127,7 @@ Use the D-pad to navigate the tiles, A to select and B to go back. Open **Settin
 
 With **Orange** selected, use **Output key** to pick your hotkey, **Hotkey apps** to choose where it works and **Other apps** to set the other actions in Smart Mode. For **1**, **2** or the **gray bar**, open **Assignment** or tap a gesture tile directly.
 
-* **Tap and hold** lets you choose Home, Recent Apps, Back, Notifications, Quick Settings or Disabled separately for each gesture. Select **Save actions** to apply both. Taps run on release. Hold actions run once while the button is down. Releasing afterward does nothing. Recent Apps opens Android’s app switcher.
+* **Tap and hold** lets you assign two gestures independently. Choose Home, Recent Apps, Back, Notifications, Quick Settings, AYA Space, brightness, a key or Disabled. Select **Save actions** to apply both. A short press normally runs on release. Matching brightness actions start immediately. Holding triggers the second action at the hold delay and skips the tap.
 * **Settings → Hold duration** sets the delay for all four buttons using Tap and hold. Choose 0.4 s, 0.6 s (default), 0.8 s or 1.0 s. This leaves your assignments and held hotkeys unchanged.
 * **Held key** assigns one output to 1, 2 or the gray bar for the duration of a press. Picking a key applies it immediately. Bind it in your emulator. Only one generated key can be held at a time. You can combine it with a physical gamepad button.
 * **Assignment → Original** returns a button to its firmware behavior. For orange, **Other apps → Home only** restores Home outside hotkey apps.
@@ -105,7 +141,7 @@ With **Orange** selected, use **Output key** to pick your hotkey, **Hotkey apps*
 ### AYANEO shortcuts
 
 * **2** already goes Back on the tested handheld. To give it a different action, first clear **Short Press 2** in AYANEO Handheld Settings → Controller → Custom Keys. With the shortcut present we saw both L3 and Back. If you remove it, restore Back in AYANEO manually when you stop using the override.
-* **Gray bar is experimental.** On the tested Pocket Block it sent gamepad C but AYANEO also opened its panel. Outside the editor, AYANEO can still open the panel. Leave it on Original if you need the menu alone. Disabled only affects Pocket Orange’s own action.
+* **Gray bar is experimental.** On the tested Pocket Block it sent gamepad C but AYANEO also opened its panel. Outside the editor, AYANEO can still open the side panel on tap and interrupt a hold with the full-screen AYA Space app. The **AYA Space** action launches that full screen. It does not open the side panel. Leave it on Original if you need the menu alone. Disabled only affects Pocket Orange’s own action.
 
 The picker lists launchable apps. The choice applies to the whole app, so select RetroArch for all of its cores. If a frontend launches a separate emulator, select that emulator. The editor always selects buttons, even if you previously added Pocket Orange to your hotkey apps.
 
@@ -131,7 +167,13 @@ Tap **Settings → Updates → Open in Obtainium** to open your existing Pocket 
 
 ## Gray-bar setup
 
-The gray bar can briefly open the AYANEO panel when pressed in the editor. Tap the illustration to avoid it, or use **Settings → Gray bar**. This optional feature requires broad Android secure settings access. It pauses AYAHome shortcuts while you edit and restores them when you leave.
+**Want to keep the slide-out panel?** Leave **Gray bar → Assignment → Original** and put your custom hotkey on a side button. Version 5.5.0 cannot reliably combine the original panel on tap with a custom hotkey on hold.
+
+AYANEO listens to the gray bar independently. A tap can open its side panel and a hold can launch full-screen AYA Space, even when Pocket Orange also receives the press. Choosing **Disabled** only silences Pocket Orange’s action.
+
+**What worked in testing** · With AYANEO’s shortcut service manually paused, we tested **Gray bar → Assignment → Tap and hold → Tap → AYA Space** with **Hold → Hold key → Ctrl (left)**. This opens the full-screen app. The slide-out panel is unavailable through that action. Pausing the service can interrupt other AYANEO shortcuts, and we haven’t verified D-pad joystick mode with it paused. We restored the service after testing. Version 5.5.0 has no automatic switch for this workaround outside the editor.
+
+**While editing** · Tap the illustration to select gray without opening the panel. Alternatively, **Settings → Gray bar** can prevent the panel flashing while you edit. It requires broad Android secure settings access and pauses AYAHome shortcuts only until you leave the editor. Pairing below does not change gray-bar behavior in games.
 
 <details>
 <summary><strong>Pair on the handheld and restore AYAHome</strong></summary>
@@ -146,6 +188,8 @@ Only grant this if you trust the APK. The grant allows broad changes to Android 
 </details>
 
 ## Access and privacy
+
+**Modify system settings** is optional for brightness controls. Pocket Orange uses this access to adjust screen brightness. You can revoke it in Android Settings under **Special app access → Modify system settings → Pocket Orange**.
 
 Accessibility identifies the active app and handles button presses. The keyboard sends your hotkey, then switches back to Gboard. Pocket Orange stores mappings on the handheld and keeps no keystroke log. Wireless debugging is only needed for the optional gray-bar setup.
 
