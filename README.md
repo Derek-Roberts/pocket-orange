@@ -39,6 +39,16 @@ You'll need **Android 12 or newer** and **Gboard**. Tested on a KONKR Pocket Blo
 
 **Try it outside the editor.** Open Android Settings and tap orange to go Home. From Home, hold orange until Recent Apps appears, then release. If both presses go Home, check **Other apps → Tap → Home** and **Hold → Recent Apps**, then choose **Save actions**. Updates preserve saved choices, including **Home only**.
 
+## Settings
+
+Open **Settings** from the dashboard. **Controls** lets you switch remapping on or off, manage the gray bar and check Android setup. Under **Updates**, you can check GitHub or open Pocket Orange directly in Obtainium.
+
+<p align="center">
+  <img src="art/settings.png" width="640" alt="Pocket Orange Settings on a KONKR Pocket Block with Controls and Updates side by side and the 0.6 second hold duration selected">
+</p>
+
+Choose a **Hold duration** along the bottom to change when a hold action fires. This leaves your emulator hotkeys and button assignments intact.
+
 ## Bind a shortcut
 
 ### RetroArch example
@@ -82,7 +92,7 @@ Use the D-pad to navigate the tiles, A to select and B to go back. Open **Settin
 With **Orange** selected, use **Output key** to pick your hotkey, **Hotkey apps** to choose where it works and **Other apps** to set the other actions in Smart Mode. For **1**, **2** or the **gray bar**, open **Assignment** or tap a gesture tile directly.
 
 * **Tap and hold** lets you choose Home, Recent Apps, Back, Notifications, Quick Settings or Disabled separately for each gesture. Select **Save actions** to apply both. Taps run on release. Hold actions run once while the button is down. Releasing afterward does nothing. Recent Apps opens Android’s app switcher.
-* **Settings → Advanced → Hold duration** sets the delay for all four buttons using Tap and hold. Choose Fast (0.4 s), Normal (0.6 s, default), Slow (0.8 s) or Extended (1.0 s). This leaves your assignments and held hotkeys unchanged.
+* **Settings → Hold duration** sets the delay for all four buttons using Tap and hold. Choose 0.4 s, 0.6 s (default), 0.8 s or 1.0 s. This leaves your assignments and held hotkeys unchanged.
 * **Held key** assigns one output to 1, 2 or the gray bar for the duration of a press. Picking a key applies it immediately. Bind it in your emulator. Only one generated key can be held at a time. You can combine it with a physical gamepad button.
 * **Assignment → Original** returns a button to its firmware behavior. For orange, **Other apps → Home only** restores Home outside hotkey apps.
 
@@ -115,13 +125,13 @@ Want a hotkey in games and Home in your frontend? Open **Hotkey apps**, check yo
 
 In **Settings → Updates**, choose **Check for updates** to check GitHub now. **Check on launch** is off by default. Turn it on to check at most once a day after a successful check when you open Pocket Orange. If a newer version is available, choose **View release** or **Later**. Download the APK from the release page and install it over your existing copy to keep your settings. You can also keep using Obtainium.
 
-With Obtainium installed, tap **Settings → Updates → Add to Obtainium** in Pocket Orange or use the link above to preview an import with the description and **Utilities** category. If you already track Pocket Orange, keep your existing settings. You can edit the description under **Pocket Orange → pencil icon → Additional options → About** and select **Utilities** on the details page.
+Tap **Settings → Updates → Open in Obtainium** to open your existing Pocket Orange entry. If the repository is new to Obtainium, it opens Add App with the GitHub URL filled in. For a first-time import with the description and **Utilities** category, use the **Add to Obtainium** link above instead. Skip that import if you already track Pocket Orange. You can edit the description under **Pocket Orange → pencil icon → Additional options → About** and select **Utilities** on the details page.
 
 </details>
 
 ## Gray-bar setup
 
-The gray bar can briefly open the AYANEO panel when pressed in the editor. Tap the illustration to avoid it, or use **Settings → Prevent gray-bar flash**. This optional feature requires broad Android secure settings access. It pauses AYAHome shortcuts while you edit and restores them when you leave.
+The gray bar can briefly open the AYANEO panel when pressed in the editor. Tap the illustration to avoid it, or use **Settings → Gray bar**. This optional feature requires broad Android secure settings access. It pauses AYAHome shortcuts while you edit and restores them when you leave.
 
 <details>
 <summary><strong>Pair on the handheld and restore AYAHome</strong></summary>
@@ -129,7 +139,7 @@ The gray bar can briefly open the AYANEO panel when pressed in the editor. Tap t
 1. Connect to trusted Wi-Fi. Enable Developer options if needed by tapping Build number seven times in About device.
 2. Choose **Pair on this device**. Android opens Developer options. Turn on **Wireless debugging** and tap its name.
 3. Choose **Pair device with pairing code**. Enter the six digits on the Pocket Orange keypad beside Android’s dialog. Each key lights up and the last digit appears briefly. Use **⌫** to correct a mistake, then tap **Pair**. If pairing fails, tap **Retry**, dismiss any old code and choose **Pair device with pairing code** again. The keypad appears during this setup only. The app does not read the code from the screen.
-4. After success, forget the temporary PocketOrange pairing in Android and turn off Wireless debugging. Return to **Settings → Prevent gray-bar flash** and check that it says **On**. If it says **Off**, tap it and choose **Turn on**.
+4. After success, forget the temporary PocketOrange pairing in Android and turn off Wireless debugging. Return to **Settings → Gray bar** and check that it says **On**. If it says **Off**, tap it and choose **Turn on**.
 
 Only grant this if you trust the APK. The grant allows broad changes to Android secure settings. Pocket Orange uses it to temporarily remove the AYAHome button service from the enabled accessibility list and restore it. Turning the feature off stops the changes but leaves the permission granted. If interrupted, reopen Pocket Orange or re-enable AYAHome in Accessibility. Exit the editor before uninstalling or force-stopping the app.
 

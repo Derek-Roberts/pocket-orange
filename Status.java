@@ -407,30 +407,6 @@ public class Status extends Activity {
         popup.getWindow().setLayout(Math.min(dp(460),getResources().getDisplayMetrics().widthPixels-dp(30)),-2);
     }
     private String seconds(int ms){return (ms/1000)+"."+((ms/100)%10)+" s";}
-    private void holdDuration(){
-        android.app.Dialog dialog=new android.app.Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        info=dialog;
-        dialog.setOnDismissListener(d->info=null);
-        LinearLayout body=sheet("Hold duration",dialog::dismiss,
-            "Applies to all Tap and hold actions. Hotkeys stay down until you release them.");
-        String[] names={"Fast","Normal (default)","Slow","Extended"};
-        int current=Orange.holdMillis(this);
-        for(int i=0;i<Orange.HOLD_TIMES.length;i++){
-            int ms=Orange.HOLD_TIMES[i];
-            action(body,names[i],(current==ms?"✓  ":"")+seconds(ms),()->{
-                Orange.prefs(this).edit().putInt("holdMillis",ms).apply();
-                dialog.dismiss();
-                settings();
-            });
-        }
-        ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(BG);
-        scroll.addView(body);
-        dialog.setContentView(scroll);
-        dialog.show();
-        dialog.getWindow().setLayout(Math.min(dp(420),getResources().getDisplayMetrics().widthPixels-dp(28)),-2);
-    }
     private boolean launchCheckPending,checkingUpdates,manualCheck;
     private SharedPreferences updatePrefs(){return getSharedPreferences("updates",MODE_PRIVATE);}
     private boolean autoCheck(){return updatePrefs().getBoolean("launch",false);}
@@ -483,22 +459,115 @@ public class Status extends Activity {
         dialog.show();
     }
     private static final String ABOUT="Customize the controls on your KONKR Pocket Block. Remap the orange button, both side buttons and the gray bar with separate shortcuts for taps and holds. Smart Mode lets you choose where the orange button acts as a hotkey and what it does everywhere else.";
-    private void addToObtainium(){
+    private void openInObtainium(){
+        // Obtainium routes a repository URL to its existing entry or the add screen.
+        // The JSON import route would offer to overwrite a saved entry.
+        android.net.Uri link=android.net.Uri.parse("obtainium://add").buildUpon()
+            .appendQueryParameter("url","https://github.com/HyperXcess/pocket-orange").build();
         try{
-            org.json.JSONObject settings=new org.json.JSONObject().put("about",ABOUT);
-            org.json.JSONObject app=new org.json.JSONObject()
-                .put("id",getPackageName())
-                .put("url","https://github.com/HyperXcess/pocket-orange")
-                .put("author","HyperXcess").put("name","Pocket Orange")
-                .put("categories",new org.json.JSONArray().put("Utilities"))
-                .put("additionalSettings",settings.toString());
-            android.net.Uri link=android.net.Uri.parse("obtainium://app/").buildUpon()
-                .appendPath(app.toString()).build();
             startActivity(new Intent(Intent.ACTION_VIEW,link));
         }catch(ActivityNotFoundException | SecurityException unavailable){
             Toast.makeText(this,"Install Obtainium first, then try again.",Toast.LENGTH_LONG).show();
-        }catch(org.json.JSONException invalid){
-            Toast.makeText(this,"Couldn’t create the Obtainium link.",Toast.LENGTH_SHORT).show();
+        }
+    }
+    private GradientDrawable surface(int color,int radius){
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(color);d.setCornerRadius(dp(radius));
+        return d;
+    }
+    private void interactive(View v,int color,int radius,Runnable click){
+        android.graphics.drawable.StateListDrawable bg=new android.graphics.drawable.StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed},surface(0xff544367,radius));
+        GradientDrawable focus=surface(color,radius);
+        focus.setStroke(dp(2),color==ACCENT?0xffffffff:0xffffb066);
+        bg.addState(new int[]{android.R.attr.state_focused},focus);
+        bg.addState(new int[]{},surface(color,radius));
+        v.setBackground(bg);v.setFocusable(true);
+        v.setOnClickListener(view->click.run());
+    }
+    private ImageView glyph(LinearLayout parent,int id,int size,int tint){
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(id);icon.setColorFilter(tint);
+        parent.addView(icon,dp(size),dp(size));
+        return icon;
+    }
+    private LinearLayout column(LinearLayout parent,String title,int tint){
+        LinearLayout col=new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+        TextView t=label(col,title,12,tint,true);
+        t.setLetterSpacing(.09f);t.setPadding(dp(4),0,0,dp(6));
+        return col;
+    }
+    private LinearLayout option(LinearLayout parent,int icon,String title,String detail,int tint){
+        LinearLayout card=row(parent);
+        card.setPadding(dp(11),dp(6),dp(10),dp(6));
+        card.setMinimumHeight(dp(59));
+        ((LinearLayout.LayoutParams)card.getLayoutParams()).bottomMargin=dp(6);
+        ImageView badge=glyph(card,icon,32,tint);
+        badge.setBackground(surface((tint&0xffffff)|0x21000000,11));
+        badge.setPadding(dp(6),dp(6),dp(6),dp(6));
+        LinearLayout copy=new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPadding(dp(9),0,dp(3),0);
+        card.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        label(copy,title,15,TEXT,true);
+        if(detail!=null)label(copy,detail,12,SUB,false);
+        return card;
+    }
+    private void link(LinearLayout card,int arrow,Runnable run){
+        glyph(card,arrow,17,SUB);
+        interactive(card,PANEL,14,run);
+    }
+    private void drawSwitch(LinearLayout card,FrameLayout track,boolean on){
+        track.setBackground(surface(on?ACCENT:0xff66647b,12));
+        View dot=track.getChildAt(0);
+        dot.setBackground(surface(on?BG:TEXT,9));
+        dot.setLayoutParams(new FrameLayout.LayoutParams(dp(17),dp(17),
+            Gravity.CENTER_VERTICAL|(on?Gravity.END:Gravity.START)));
+        card.setStateDescription(on?"On":"Off");
+        track.setSelected(on);
+    }
+    private void toggleCard(LinearLayout card,boolean on,Runnable change){
+        FrameLayout track=new FrameLayout(this);
+        track.setPadding(dp(3),0,dp(3),0);
+        track.addView(new View(this));
+        card.addView(track,dp(40),dp(23));
+        drawSwitch(card,track,on);
+        interactive(card,PANEL,14,()->{
+            change.run();
+            drawSwitch(card,track,!track.isSelected());
+        });
+    }
+    private void durationBar(LinearLayout root){
+        LinearLayout bar=row(root);
+        bar.setBackground(surface(0xff242235,14));
+        bar.setPadding(dp(12),dp(10),dp(10),dp(10));
+        glyph(bar,R.drawable.tile_clock,21,ACCENT);
+        LinearLayout copy=new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);copy.setPadding(dp(8),0,0,0);
+        bar.addView(copy,new LinearLayout.LayoutParams(0,-2,1.9f));
+        label(copy,"Hold duration",15,TEXT,true);
+        label(copy,"Tap & hold actions",12,SUB,false);
+        TextView[] choices=new TextView[Orange.HOLD_TIMES.length];
+        for(int i=0;i<choices.length;i++){
+            int ms=Orange.HOLD_TIMES[i];
+            TextView t=choices[i]=label(bar,seconds(ms),14,TEXT,true);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);
+            lp.leftMargin=dp(5);t.setLayoutParams(lp);t.setGravity(Gravity.CENTER);
+            t.setContentDescription("Hold for "+ms+" milliseconds");
+        }
+        paintDuration(choices);
+    }
+    private void paintDuration(TextView[] choices){
+        for(int i=0;i<choices.length;i++){
+            TextView t=choices[i];int ms=Orange.HOLD_TIMES[i];
+            boolean selected=ms==Orange.holdMillis(this);
+            t.setSelected(selected);t.setTextColor(selected?BG:TEXT);
+            interactive(t,selected?ACCENT:0xff37344b,10,()->{
+                Orange.prefs(this).edit().putInt("holdMillis",ms).apply();
+                paintDuration(choices);
+            });
         }
     }
     private void settings(){
@@ -508,25 +577,38 @@ public class Status extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(24),dp(18),dp(24),dp(16));scroll.addView(root);
-        action(root,"‹   Settings","Done",this::home);
-        action(root,"Remapping",enabled()?"On":"Off",()->{toggle();settings();});
-        action(root,"Android setup",ready()?"Ready   ›":"Finish setup   ›",this::setup);
-        action(root,"Prevent gray-bar flash",quietStatus()+"   ›",this::quietSetup);
-        action(root,"About Pocket Orange",version()+"   ›",this::about);
-        label(root,"Advanced",14,SUB,true).setPadding(dp(6),dp(10),0,dp(6));
-        action(root,"Hold duration",seconds(Orange.holdMillis(this))+"   ›",this::holdDuration);
-        label(root,"Updates",14,SUB,true).setPadding(dp(6),dp(10),0,dp(6));
-        action(root,"Check for updates","GitHub   ›",()->checkUpdates(true));
-        LinearLayout launch=action(root,"Check on launch",autoCheck()?"On":"Off",()->{});
-        launch.setOnClickListener(v->{
-            boolean next=!autoCheck();
-            updatePrefs().edit().putBoolean("launch",next).apply();
-            ((TextView)launch.getChildAt(1)).setText(next?"On":"Off");
-        });
-        label(root,"Checks GitHub once a day when you open the app. You choose whether to download.",13,SUB,false)
-            .setPadding(dp(6),0,dp(6),dp(6));
-        action(root,"Add to Obtainium","↗",this::addToObtainium);
+        root.setPadding(dp(16),dp(10),dp(16),dp(10));scroll.addView(root);
+        LinearLayout head=row(root);
+        head.setPadding(0,0,0,dp(12));
+        ImageView back=glyph(head,R.drawable.setting_back,42,TEXT);
+        back.setPadding(dp(10),dp(10),dp(10),dp(10));
+        back.setContentDescription("Back to editor");
+        interactive(back,PANEL,21,this::home);
+        TextView heading=label(head,"Settings",23,TEXT,true);
+        heading.setPadding(dp(10),0,0,0);
+        heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout about=new LinearLayout(this);
+        about.setGravity(Gravity.CENTER_VERTICAL);about.setPadding(dp(10),0,dp(10),0);
+        head.addView(about,-2,dp(40));
+        ImageView logo=new ImageView(this);logo.setImageResource(R.mipmap.ic_launcher);
+        about.addView(logo,dp(24),dp(24));
+        label(about,"  About  ",14,TEXT,true);label(about,version(),12,SUB,false);
+        glyph(about,R.drawable.setting_next,16,SUB);
+        interactive(about,PANEL,20,this::about);
+        LinearLayout grid=row(root);grid.setGravity(Gravity.TOP);
+        int lilac=0xffc1adff;
+        LinearLayout left=column(grid,"CONTROLS",ACCENT);
+        grid.addView(new Space(this),dp(12),1);
+        LinearLayout right=column(grid,"UPDATES",lilac);
+        toggleCard(option(left,R.drawable.tile_swap,"Remapping","Custom buttons",ACCENT),enabled(),this::toggle);
+        link(option(left,R.drawable.setting_panel,"Gray bar","Prevent flash · "+quietStatus(),ACCENT),R.drawable.setting_next,this::quietSetup);
+        link(option(left,R.drawable.tile_setup,"Android setup",ready()?"Ready":"Finish setup",ACCENT),R.drawable.setting_next,this::setup);
+        toggleCard(option(right,R.drawable.setting_bell,"Check on launch","Once a day",lilac),autoCheck(),
+            ()->updatePrefs().edit().putBoolean("launch",!autoCheck()).apply());
+        link(option(right,R.drawable.setting_update,"Check for updates","GitHub releases",lilac),R.drawable.setting_next,()->checkUpdates(true));
+        link(option(right,R.drawable.setting_download,"Open in Obtainium","Manage updates",lilac),R.drawable.setting_open,this::openInObtainium);
+        root.addView(new Space(this),1,dp(6));
+        durationBar(root);
         setContentView(scroll);
     }
     private String quietStatus(){
