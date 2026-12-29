@@ -23,20 +23,32 @@ class Orange {
  static Map<String,Integer> prefs(Orange o){return o.data;}
  boolean enabled=true,home=true,pending; String foreground="home";
  boolean available(){return enabled;} boolean useHome(Orange o,String p){return home;}
+ static class EditorSession{static boolean control; static boolean controlling(Orange o){return control;}}
+ static final int DEFAULT=113;
  int selection(Orange o){return 0;} static int[] CODES={113};
  Orange preview=null; boolean editing(){return true;}
  List<Integer> log=new ArrayList<>();
  void performGlobalAction(int v){log.add(v);}
  void release(){pending=false;}
- boolean adjust(int a,Press button){log.add(a);return true;} void launchSpace(){log.add(8);}
+ boolean adjust(int a,Press button){log.add(a);return true;} void togglePad(){log.add(10);} void launchSpace(){log.add(8);}
  void beginKey(Press p,long e,int k){owner=p;log.add(k);}
  void endKey(KeyEvent e){log.add(-1);owner=null;}
  static final int GLOBAL_ACTION_HOME=1,GLOBAL_ACTION_RECENTS=2,GLOBAL_ACTION_BACK=3,GLOBAL_ACTION_NOTIFICATIONS=4,GLOBAL_ACTION_QUICK_SETTINGS=5;
-"""+section("    static final int[] GLOBALS","    static String title")+section("    static int resolveAction","    private boolean adjust")+section("    static int mapping","    static String summary")+section("    static final int[] HOLD_TIMES","    // Keep press ownership")+"""
+"""+section("    static final int[] GLOBALS","    static String title")+section("    static int resolveAction","    private boolean adjust")+section("    static boolean grayPreset","    static String summary")+section("    static final int[] HOLD_TIMES","    // Keep press ownership")+"""
  void check(Integer... expected){assert log.equals(Arrays.asList(expected)):log;log.clear();}
  boolean press(int id,int a,int t){return buttons[id].handle(new KeyEvent(a,t));}
  void runTests(){
  assert holdMillis(this)==600;
+ assert mapping(this,3)==ORIGINAL;
+ EditorSession.control=true;assert mapping(this,3)==ACTION_PAIR;
+ press(3,0,0);press(3,1,200);check(8);
+ press(3,0,0);h.advance(600);press(3,1,850);check(113,-1);
+ data.put("map3",114);assert mapping(this,3)==114;
+ EditorSession.control=false;assert mapping(this,3)==114;data.clear();
+ assert mapping(this,3)==ORIGINAL;
+ data.put("map3",0);data.put("tap3",10);data.put("hold3",10);
+ press(3,0,0);press(3,1,120);check(10);
+ press(3,0,0);h.advance(600);h.advance(810);press(3,1,910);check(10);data.clear();
  assert resolveAction(RETRO_BACK,"com.retroarch.aarch64")==KEY_BASE+97;
  assert resolveAction(RETRO_BACK,"com.android.settings")==2;
  assert resolveAction(2,"com.retroarch.aarch64")==2;

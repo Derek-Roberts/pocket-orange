@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.pocket.orange" android:versionCode="23" android:versionName="5.5.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.pocket.orange" android:versionCode="24" android:versionName="5.6.0">
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
 <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
 <uses-permission android:name="android.permission.INTERNET"/>
@@ -7,12 +7,17 @@
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
 </queries>
 <application android:icon="@mipmap/ic_launcher" android:label="Pocket Orange" android:allowBackup="false">
+<activity android:name=".PadHelper$SwitchScreen" android:exported="false" android:taskAffinity="local.pocket.orange.pad" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
 <activity android:screenOrientation="sensorLandscape" android:name=".Status" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity>
 <service android:name=".Orange" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
 <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
 <meta-data android:name="android.accessibilityservice" android:resource="@xml/access"/>
+</service>
+<service android:name=".PadHelper" android:label="Pocket Orange D-pad" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+<intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+<meta-data android:name="android.accessibilityservice" android:resource="@xml/pad_helper"/>
 </service>
 <service android:name=".Keys" android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
 <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>

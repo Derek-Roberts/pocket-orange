@@ -1,3 +1,4 @@
 <resources>
     <string name="accessibility_description">Turn on Use Pocket Orange to remap the physical orange button. Leave Pocket Orange shortcut off to avoid a floating button on your screen.</string>
+    <string name="pad_description">Optional. When you request a switch, Pocket Orange opens AYANEO Handheld Settings and selects D-pad or Left Joystick. Leave the floating shortcut off.</string>
 </resources>

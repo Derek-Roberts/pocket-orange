@@ -16,15 +16,15 @@ final class Dashboard extends FrameLayout {
     private final Drawable logo,handheld;
     private final Status host;
     private final Tile[] rows=new Tile[4];
-    private final View[] targets=new View[4];
-    private final String[] names={"Orange button","Button 1 · Mode","Button 2 · Side","Gray bar"};
+    private final View[] targets=new View[5];
+    private final String[] names={"Orange button","Button 1 · Mode","Button 2 · Side","Gray bar","D-pad"};
     private final int[][] outlines={{414,340,546,400,16},{230,151,261,243,10},
         {230,265,261,357,10},{429,124,531,158,15}};
     private final View dimmer;
     private float scale,left,top;
     private boolean on;
     private View sheet,prior;
-    private int selected;
+    private int selected,padMode=-1;
     private int pressed=-1,count;
     private String result;
     private final int[] colors={LILAC,BLUE,ORANGE,GREEN};
@@ -68,9 +68,9 @@ final class Dashboard extends FrameLayout {
     int selection(){return selected;}
     void select(int index){
         closeSheet();
-        selected=(index+4)%4;
+        selected=Math.floorMod(index,targets.length);
         result=null;
-        for(int i=0;i<4;i++)targets[i].setSelected(i==selected);
+        for(int i=0;i<targets.length;i++)targets[i].setSelected(i==selected);
         host.refresh();
     }
     void showSheet(View v){
@@ -99,7 +99,21 @@ final class Dashboard extends FrameLayout {
     }
     void refresh(boolean enabled,boolean ready,String key,String apps){
         on=enabled;
-        if(selected==0){
+        boolean pad=selected==4;
+        padMode=Orange.padMode(host);
+        rows[2].setVisibility(pad?GONE:VISIBLE);
+        int n=pad?2:3;
+        for(int i=0;i<n;i++){
+            rows[i].setNextFocusLeftId(rows[(i+n-1)%n].getId());
+            rows[i].setNextFocusRightId(rows[(i+1)%n].getId());
+        }
+        if(pad){
+            for(int i=0;i<2;i++){
+                rows[i].update(i==0?"D-pad":"Left joystick",padMode<0?"Unavailable":padMode==i?"Active":
+                    PadHelper.ready()?"Switch mode":"Set up",R.drawable.tile_swap,i==0?0:1);
+                rows[i].setSelected(i==padMode);
+            }
+        }else if(selected==0){
             rows[0].update("Output key",key,R.drawable.tile_keyboard,0);
             rows[1].update("Hotkey apps",apps,R.drawable.tile_apps,1);
             rows[2].update("Other apps",Orange.smart(host)?Orange.summary(host,0):"Smart Mode off",R.drawable.tile_home,2);
@@ -115,6 +129,10 @@ final class Dashboard extends FrameLayout {
                 rows[2].update("Hold",orig?"Device default":Orange.title(Orange.action(host,selected,true)),R.drawable.tile_clock,1);
             }
         }
+        if(!pad)for(int i=0;i<2;i++)rows[i].setSelected(false);
+        if(selected==3)rows[0].update("Control",EditorSession.controlling(host)?"Pocket Orange":
+            Orange.mapping(host,3)==Orange.ORIGINAL?"AYANEO":"Shared",R.drawable.setting_panel,0);
+        requestLayout();
         rows[3].update("Settings",ready?"Ready":"Finish setup",R.drawable.tile_swap,0);
         invalidate();
     }
@@ -146,11 +164,14 @@ final class Dashboard extends FrameLayout {
         scale=Math.min(getWidth()/960f,getHeight()/680f);
         left=(getWidth()-960*scale)/2;top=(getHeight()-680*scale)/2;
         place(rows[3],744,6,200,70);
-        for(int i=0;i<3;i++)place(rows[i],14+310*i,547,310,124);
+        if(selected==4){
+            place(rows[0],14,547,466,124);place(rows[1],480,547,466,124);
+        }else for(int i=0;i<3;i++)place(rows[i],14+310*i,547,310,124);
         place(targets[0],398,325,164,97);
         place(targets[1],166,146,120,103);
         place(targets[2],166,259,120,103);
         place(targets[3],413,99,134,83);
+        place(targets[4],282,165,143,149);
         place(dimmer,0,0,960,680);
         if(sheet!=null)place(sheet,210,57,540,566);
     }
@@ -192,8 +213,26 @@ final class Dashboard extends FrameLayout {
             if(i==pressed)c.drawRoundRect(a[0]-5,a[1]-5,a[2]+5,a[3]+5,radius,radius,paint(0x88ffb860));
             c.drawRoundRect(a[0],a[1],a[2],a[3],radius,radius,line(i==pressed?WHITE:color,active||i==pressed?4:2));
         }
+        boolean pad=selected==4;
+        c.save();c.translate(0,-14);
+        Path cross=new Path();
+        cross.moveTo(326,183);cross.lineTo(381,183);cross.lineTo(381,225);
+        cross.lineTo(423,225);cross.lineTo(423,281);cross.lineTo(381,281);
+        cross.lineTo(381,323);cross.lineTo(326,323);cross.lineTo(326,281);
+        cross.lineTo(284,281);cross.lineTo(284,225);cross.lineTo(326,225);cross.close();
+        Paint edge=line(pad?ORANGE:0xffe6d8ff,pad?4:2);
+        edge.setPathEffect(new CornerPathEffect(9));
+        if(pad){edge.setStrokeWidth(10);edge.setColor(0xff372143);c.drawPath(cross,edge);
+            edge.setColor(ORANGE);edge.setStrokeWidth(4);}
+        c.drawPath(cross,edge);edge.setPathEffect(null);
+        if(padMode==1){
+            dot(c,354,253,37,0xff392e58);dot(c,354,250,32,LILAC);dot(c,354,250,27,0xff594c7d);
+            c.drawCircle(354,250,21,line(0xff9180be,2));
+        }
+        c.restore();
         text(c,names[selected],26,536,27,WHITE,true);
         String hint=result!=null?result:!on?"Remapping off":!host.service?"Finish setup in Settings":"Tap a button or use L1 / R1";
+        if(selected==4)hint=padMode<0?"Mode unavailable on this device":PadHelper.ready()?"Select a mode":"Choose a mode to start setup";
         p.setTextAlign(Paint.Align.RIGHT);
         text(c,hint,932,535,20,MUTED,false);
         p.setTextAlign(Paint.Align.LEFT);
@@ -223,7 +262,8 @@ final class Dashboard extends FrameLayout {
         @Override protected void drawableStateChanged(){super.drawableStateChanged();invalidate();}
         @Override protected void onDraw(Canvas c){
             c.save();
-            int w=index==3?200:310,h=index==3?70:124;
+            boolean pad=selected==4&&index<2;
+            int w=index==3?200:pad?466:310,h=index==3?70:124;
             c.scale(getWidth()/(float)w,getHeight()/(float)h);
             if(isFocused()||isPressed())c.drawRoundRect(2,2,w-2,h-2,32,32,line(0xffff9e55,3));
             c.translate(8,8);
@@ -235,6 +275,24 @@ final class Dashboard extends FrameLayout {
                 }
                 text(c,label,64,35,22,WHITE,true);
             }else{
+                if(pad){
+                    boolean active=index==padMode;
+                    box(c,0,0,450,108,24,active?fills[tone]:0xff272639);
+                    c.drawRoundRect(0,0,450,108,24,24,line(active?colors[tone]:0xff47445b,active?3:2));
+                    int ink=colors[tone];
+                    if(index==0){
+                        box(c,41,27,19,54,5,ink);box(c,24,44,53,19,5,ink);
+                    }else{
+                        box(c,24,71,54,9,4,ink);c.drawLine(51,67,58,45,line(ink,8));dot(c,60,39,15,ink);
+                    }
+                    text(c,label,98,49,26,WHITE,true);text(c,value,98,78,20,ink,false);
+                    if(active){
+                        dot(c,403,54,18,ink);c.drawLine(395,54,401,60,line(0xff211d36,4));c.drawLine(401,60,412,48,p);
+                    }else{
+                        c.drawLine(400,47,407,54,line(MUTED,3));c.drawLine(407,54,400,61,p);
+                    }
+                    c.restore();return;
+                }
                 paint(WHITE).setShader(panel);
                 c.drawRoundRect(0,0,294,108,24,24,p);
                 c.drawRoundRect(0,0,294,108,24,24,line(0xff403e54,1.5f));

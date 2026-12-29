@@ -73,6 +73,10 @@ public class Orange extends AccessibilityService {
         if(pkg.equals("com.ayaneo.home")&&panelHost!=null&&"android.view.ViewGroup".contentEquals(String.valueOf(event.getClassName())))maybeDismiss();
     }
     @Override public void onInterrupt(){release();for(Press b:buttons)b.clear();}
+    @Override public boolean onUnbind(Intent intent){
+        EditorSession.recover(this);
+        return super.onUnbind(intent);
+    }
     @Override public void onDestroy(){if(PairSetup.service==this){PairSetup.cancel();PairSetup.service=null;}onInterrupt();super.onDestroy();}
     private boolean switchIme(String id){
         try{return getSoftKeyboardController().switchToInputMethod(id);}
@@ -94,12 +98,12 @@ public class Orange extends AccessibilityService {
             !getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
     static final String[] NAMES={"Orange outside hotkey apps","1  ·  Mode","2  ·  Side","Gray bar  ·  AYANEO"};
-    static final String[] ACTIONS={"Home","Recent Apps","Back","Notifications","Quick Settings","Disabled","Brightness up","Brightness down","AYA Space","Back (B in RetroArch)"};
+    static final String[] ACTIONS={"Home","Recent Apps","Back","Notifications","Quick Settings","Disabled","Brightness up","Brightness down","AYA Space","Back (B in RetroArch)","D-pad / joystick"};
     static final int[] GLOBALS={GLOBAL_ACTION_HOME,GLOBAL_ACTION_RECENTS,GLOBAL_ACTION_BACK,
         GLOBAL_ACTION_NOTIFICATIONS,GLOBAL_ACTION_QUICK_SETTINGS,0};
     static final int ORIGINAL=-1, ACTION_PAIR=0;
     // IDs 0..5 and all existing map/output preferences retain their 5.4 meanings.
-    static final int BRIGHTER=6,DIMMER=7,SPACE=8,RETRO_BACK=9,KEY_BASE=1000;
+    static final int BRIGHTER=6,DIMMER=7,SPACE=8,RETRO_BACK=9,PAD=10,KEY_BASE=1000;
     static boolean brightness(int a){return a==BRIGHTER||a==DIMMER;}
     static int keyIndex(int a){
         for(int i=0;i<CODES.length;i++)if(a==KEY_BASE+CODES[i])return i;
@@ -140,12 +144,26 @@ public class Orange extends AccessibilityService {
             android.widget.Toast.makeText(Orange.this,"AYA Space unavailable",android.widget.Toast.LENGTH_SHORT).show();
         }
     }
+    private static final String STICKS="yt_gamepad_swap_map_sticks";
+    static int padMode(Context c){
+        if(!"Pocket_Block".equalsIgnoreCase(Build.DEVICE))return -1;
+        try{
+            int mode=Settings.System.getInt(c.getContentResolver(),STICKS,-1);
+            return mode==0||mode==1?mode:-1;
+        }catch(SecurityException unavailable){return -1;}
+    }
+    private void togglePad(){PadHelper.toggle(this);}
+    static boolean grayPreset(Context c,int id){
+        return id==3&&prefs(c).getInt("map3",ORIGINAL)==ORIGINAL&&EditorSession.controlling(c);
+    }
     static int mapping(Context c,int id){
+        if(grayPreset(c,id))return ACTION_PAIR;
         // Orange reaches this route only outside hotkey apps in Smart Mode.
         // An explicit Home only choice stores ORIGINAL and must win on upgrade.
         return prefs(c).getInt("map"+id,id==0?ACTION_PAIR:ORIGINAL);
     }
     static int action(Context c,int id,boolean hold){
+        if(grayPreset(c,id))return hold?KEY_BASE+DEFAULT:SPACE;
         return prefs(c).getInt((hold?"hold":"tap")+id,id==2?2:hold?1:0);
     }
     static String summary(Context c,int id){
@@ -195,6 +213,7 @@ public class Orange extends AccessibilityService {
             value=resolveAction(value,origin);
             if(brightness(value)){adjust(value,this);return;}
             if(keyIndex(value)>=0){beginKey(this,SystemClock.uptimeMillis(),value-KEY_BASE);return;}
+            if(value==PAD){togglePad();return;}
             if(value==SPACE){
                 if(pending)release();
                 launchSpace();
