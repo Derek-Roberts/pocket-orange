@@ -113,6 +113,8 @@ Want a hotkey in games and Home in your frontend? Open **Hotkey apps**, check yo
 * **Updating to 5.2.1** applies this default if you never saved an outside-app mapping. Saved choices, including **Home only**, stay in place. If a hold still opens Home, select **Orange → Other apps**, choose **Tap → Home** and **Hold → Recent Apps**, then tap **Save actions**. Test from the Android Home screen with your launcher unchecked in **Hotkey apps**.
 * **Clear selection → Save** applies your outside-app actions everywhere. To use the hotkey everywhere again, turn **Smart Mode** off and save. Switching it off keeps your list. Fresh installs and upgrades from 3.0 start with the hotkey everywhere.
 
+In **Settings → Updates**, choose **Check for updates** to check GitHub now. **Check on launch** is off by default. Turn it on to check at most once a day after a successful check when you open Pocket Orange. If a newer version is available, choose **View release** or **Later**. Download the APK from the release page and install it over your existing copy to keep your settings. You can also keep using Obtainium.
+
 With Obtainium installed, tap **Add to Obtainium** above to preview an import with the description and **Utilities** category. If you already track Pocket Orange, keep your existing settings. You can edit the description under **Pocket Orange → pencil icon → Additional options → About** and select **Utilities** on the details page.
 
 </details>
@@ -136,6 +138,8 @@ Only grant this if you trust the APK. The grant allows broad changes to Android 
 ## Access and privacy
 
 Accessibility identifies the active app and handles button presses. The keyboard sends your hotkey, then switches back to Gboard. Pocket Orange stores mappings on the handheld and keeps no keystroke log. Wireless debugging is only needed for the optional gray-bar setup.
+
+Update checks contact GitHub over HTTPS for the latest release tag. GitHub receives your IP address and a generic PocketOrange user agent. Version comparison happens on your device. The check sends no mappings or installed app list and never downloads or installs an APK automatically.
 
 <details>
 <summary><strong>How input and local pairing work</strong></summary>

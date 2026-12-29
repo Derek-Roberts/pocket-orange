@@ -300,6 +300,10 @@ public class Status extends Activity {
     @Override public void onWindowFocusChanged(boolean focused){
         super.onWindowFocusChanged(focused);
         if(focused)Orange.preview=dashboard;
+        if(focused&&launchCheckPending){
+            launchCheckPending=false;
+            if(!showingSetup)checkUpdates(false);
+        }
         if(!focused&&dashboard!=null)dashboard.clearPress();
     }
     @Override protected void onPause(){
@@ -318,6 +322,10 @@ public class Status extends Activity {
         readSettings();
         if(state!=null?state.getBoolean("setup"):!ready())setup();
         else home();
+    }
+    @Override protected void onStart(){
+        super.onStart();
+        launchCheckPending=!showingSetup;
     }
     @Override protected void onSaveInstanceState(Bundle state){
         state.putBoolean("setup",showingSetup);state.putInt("selected",dashboard.selection());
@@ -423,6 +431,57 @@ public class Status extends Activity {
         dialog.show();
         dialog.getWindow().setLayout(Math.min(dp(420),getResources().getDisplayMetrics().widthPixels-dp(28)),-2);
     }
+    private boolean launchCheckPending,checkingUpdates,manualCheck;
+    private SharedPreferences updatePrefs(){return getSharedPreferences("updates",MODE_PRIVATE);}
+    private boolean autoCheck(){return updatePrefs().getBoolean("launch",false);}
+    private void checkUpdates(boolean manual){
+        if(!manual&&(!autoCheck()||!Updates.due(updatePrefs().getLong("last",0),System.currentTimeMillis())))return;
+        if(manual){
+            manualCheck=true;
+            Toast.makeText(this,"Checking GitHub…",Toast.LENGTH_SHORT).show();
+        }
+        if(checkingUpdates)return;
+        checkingUpdates=true;
+        String installed=version();
+        new Thread(()->{
+            try{
+                String latest=Updates.latest();
+                boolean newer=Updates.newer(latest,installed);
+                runOnUiThread(()->updateResult(latest,newer));
+            }catch(java.io.IOException | RuntimeException e){
+                runOnUiThread(()->updateResult(null,false));
+            }
+        },"PocketOrangeUpdates").start();
+    }
+    private void updateResult(String latest,boolean newer){
+        boolean manual=manualCheck;
+        manualCheck=checkingUpdates=false;
+        if(!active||isFinishing()||isDestroyed()||info!=null||!hasWindowFocus())return;
+        if(manual&&!settingsOpen)return;
+        if(!manual&&(!autoCheck()||showingSetup||dashboard.sheetOpen()))return;
+        if(latest==null){
+            if(manual)Toast.makeText(this,"Couldn’t check GitHub. Check your connection and try again.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        updatePrefs().edit().putLong("last",System.currentTimeMillis()).apply();
+        if(!newer){
+            if(manual)Toast.makeText(this,"Pocket Orange "+version()+" is up to date.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("Pocket Orange "+latest+" is available")
+            .setMessage("You have "+version()+". Review the release on GitHub and choose whether to download the APK.")
+            .setNegativeButton("Later",null)
+            .setPositiveButton("View release",(d,w)->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(Updates.TAG+latest)));}
+                catch(ActivityNotFoundException | SecurityException e){
+                    Toast.makeText(this,"Open HyperXcess/pocket-orange on GitHub to update.",Toast.LENGTH_LONG).show();
+                }
+            }).create();
+        info=dialog;
+        dialog.setOnDismissListener(d->info=null);
+        dialog.show();
+    }
     private void settings(){
         showingSetup=settingsOpen=true;
         EditorSession.leave(this);
@@ -438,6 +497,16 @@ public class Status extends Activity {
         action(root,"About Pocket Orange",version()+"   ›",this::about);
         label(root,"Advanced",14,SUB,true).setPadding(dp(6),dp(10),0,dp(6));
         action(root,"Hold duration",seconds(Orange.holdMillis(this))+"   ›",this::holdDuration);
+        label(root,"Updates",14,SUB,true).setPadding(dp(6),dp(10),0,dp(6));
+        action(root,"Check for updates","GitHub   ›",()->checkUpdates(true));
+        LinearLayout launch=action(root,"Check on launch",autoCheck()?"On":"Off",()->{});
+        launch.setOnClickListener(v->{
+            boolean next=!autoCheck();
+            updatePrefs().edit().putBoolean("launch",next).apply();
+            ((TextView)launch.getChildAt(1)).setText(next?"On":"Off");
+        });
+        label(root,"Checks GitHub once a day when you open the app. You choose whether to download.",13,SUB,false)
+            .setPadding(dp(6),0,dp(6),dp(6));
         setContentView(scroll);
     }
     private String quietStatus(){

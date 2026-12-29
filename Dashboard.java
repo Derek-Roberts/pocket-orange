@@ -88,6 +88,7 @@ final class Dashboard extends FrameLayout {
             }
         });
     }
+    boolean sheetOpen(){return sheet!=null;}
     boolean closeSheet(){
         if(sheet==null)return false;
         removeView(sheet);sheet=null;
