@@ -309,7 +309,11 @@ public class Status extends Activity {
     private void pairMenu(int id,int[] draft){
         String warning=warning(id);
         boolean pad=draft[0]==Orange.PAD||draft[1]==Orange.PAD;
-        boolean light=Orange.brightness(draft[0])||Orange.brightness(draft[1]);
+        boolean night=draft[0]==Orange.NIGHT||draft[1]==Orange.NIGHT;
+        boolean bt=draft[0]==Orange.BLUETOOTH||draft[1]==Orange.BLUETOOTH;
+        boolean light=Orange.brightness(draft[0])||Orange.brightness(draft[1])||night;
+        boolean nightPerm=night&&!EditorSession.granted(this);
+        boolean btPerm=bt&&!Orange.bluetoothReady(this);
         if(Orange.brightness(draft[1]))warning+=" Hold repeats until release.";
         if(Orange.keyIndex(draft[1])>=0)warning+=" Hold for "+seconds(Orange.holdMillis(this))+" to press the key until release.";
         remember("pair",id,draft[0],draft[1]);
@@ -321,10 +325,11 @@ public class Status extends Activity {
             int which=i;
             action(root,i==0?"Tap":"Hold",Orange.title(draft[i])+"  ›",()->actions(id,draft,which));
         }
-        boolean blocked=pad&&!PadHelper.ready()||light&&!Settings.System.canWrite(this);
+        boolean blocked=pad&&!PadHelper.ready()||light&&!Settings.System.canWrite(this)||nightPerm||btPerm;
         if(pad&&!PadHelper.ready()){
             action(root,"Set up D-pad switch","›",()->padSetup(new int[]{id,draft[0],draft[1]}));
-        }else if(light&&!Settings.System.canWrite(this)){
+        }
+        if(light&&!Settings.System.canWrite(this)){
             action(root,"Allow brightness control","›",()->{
                 try{
                     startActivityForResult(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
@@ -335,10 +340,41 @@ public class Status extends Activity {
                 }
             });
             label(root,"Allow Pocket Orange to modify system settings, then return to save.",13,SUB,false);
-        }else{
-            if(light&&Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS_MODE,-1)!=0)
-                label(root,"Brightness actions pause while adaptive brightness is on.",13,ACCENT,false);
-
+        }else if(light&&Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS_MODE,-1)!=0){
+            label(root,"Brightness actions pause while adaptive brightness is on.",13,ACCENT,false);
+        }
+        if(nightPerm){
+            if(Settings.Global.getInt(getContentResolver(),Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,0)==0){
+                action(root,"About device","›",()->{
+                    pendingPair=new int[]{id,draft[0],draft[1]};
+                    startActivity(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
+                });
+                label(root,"Night mode needs secure settings access. Tap Build number seven times in About device, then return to pair.",13,SUB,false);
+            }else{
+                action(root,"Pair on this device","›",()->{
+                    pendingPair=new int[]{id,draft[0],draft[1]};
+                    PairSetup.start(this);
+                });
+                label(root,"Night mode toggles Android Night Light and Extra Dim using secure settings access.",13,SUB,false);
+            }
+        }
+        if(btPerm){
+            action(root,"Allow Bluetooth control","›",()->{
+                pendingPair=new int[]{id,draft[0],draft[1]};
+                requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT},56);
+            });
+            label(root,"Allow Nearby devices permission so Pocket Orange can toggle Bluetooth directly on Android 12.",13,SUB,false);
+        }
+        if(night){
+            int level=Orange.nightLevel(this);
+            action(root,"Night brightness",level+" / 255  ›",()->{
+                int next=Orange.NIGHT_LEVELS[0];
+                for(int i=0;i<Orange.NIGHT_LEVELS.length;i++)
+                    if(Orange.NIGHT_LEVELS[i]==level){next=Orange.NIGHT_LEVELS[(i+1)%Orange.NIGHT_LEVELS.length];break;}
+                Orange.prefs(this).edit().putInt("nightLevel",next).apply();
+                pairMenu(id,draft);
+            });
+            label(root,"Toggles Night Light, Extra Dim, and low brightness together. Hold again to restore.",13,SUB,false);
         }
         if(Orange.brightness(draft[0])&&draft[0]!=draft[1])
             action(root,"Repeat on hold","›",()->{draft[1]=draft[0];pairMenu(id,draft);});
@@ -355,6 +391,16 @@ public class Status extends Activity {
         super.onActivityResult(request,result,data);
         if(request==55&&pendingPair!=null){
             int[] d=pendingPair;pendingPair=null;
+            pairMenu(d[0],new int[]{d[1],d[2]});
+        }
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==56&&pendingPair!=null){
+            int[] d=pendingPair;pendingPair=null;
+            if(!Orange.bluetoothReady(this)&&!shouldShowRequestPermissionRationale(android.Manifest.permission.BLUETOOTH_CONNECT)){
+                Toast.makeText(this,"Enable Nearby devices in Android app permissions",Toast.LENGTH_LONG).show();
+            }
             pairMenu(d[0],new int[]{d[1],d[2]});
         }
     }

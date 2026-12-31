@@ -30,7 +30,7 @@ class Orange {
  List<Integer> log=new ArrayList<>();
  void performGlobalAction(int v){log.add(v);}
  void release(){pending=false;}
- boolean adjust(int a,Press button){log.add(a);return true;} void togglePad(){log.add(10);} void launchSpace(){log.add(8);}
+ boolean adjust(int a,Press button){log.add(a);return true;} void togglePad(){log.add(10);} void toggleNight(){log.add(11);} void toggleBluetooth(){log.add(12);} void launchSpace(){log.add(8);}
  void beginKey(Press p,long e,int k){owner=p;log.add(k);}
  void endKey(KeyEvent e){log.add(-1);owner=null;}
  static final int GLOBAL_ACTION_HOME=1,GLOBAL_ACTION_RECENTS=2,GLOBAL_ACTION_BACK=3,GLOBAL_ACTION_NOTIFICATIONS=4,GLOBAL_ACTION_QUICK_SETTINGS=5;
@@ -85,7 +85,13 @@ class Orange {
  press(1,0,0);press(1,1,200);check(113,-1);
  press(1,0,0);h.advance(599);check();h.advance(600);check(113);press(1,1,900);check(-1);
  data.put("tap1",SPACE);press(1,0,0);press(1,1,100);check(8);
- assert h.isEmpty();System.out.println("PASS: four buttons x four durations, defaults, cancellation, delayed callback, held keys, original and disabled actions");
+ data.put("map1",0);data.put("tap1",BRIGHTER);data.put("hold1",NIGHT);
+ press(1,0,0);press(1,1,200);h.advance(1000);check(BRIGHTER);
+ press(1,0,0);h.advance(600);h.advance(1500);press(1,1,1600);check(NIGHT);
+ data.put("map2",0);data.put("tap2",DIMMER);data.put("hold2",BLUETOOTH);
+ press(2,0,0);press(2,1,200);h.advance(1000);check(DIMMER);
+ press(2,0,0);h.advance(600);h.advance(1500);press(2,1,1600);check(BLUETOOTH);
+ assert h.isEmpty();System.out.println("PASS: four buttons x four durations, defaults, cancellation, delayed callback, held keys, original, disabled, night mode and bluetooth actions");
  }
  public static void main(String[] args){new Orange().runTests();}
 }

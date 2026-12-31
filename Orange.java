@@ -2,6 +2,8 @@ package local.pocket.orange;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.*;
 import android.os.*;
 import android.provider.Settings;
@@ -98,12 +100,12 @@ public class Orange extends AccessibilityService {
             !getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
     static final String[] NAMES={"Orange outside hotkey apps","1  ·  Mode","2  ·  Side","Gray bar  ·  AYANEO"};
-    static final String[] ACTIONS={"Home","Recent Apps","Back","Notifications","Quick Settings","Disabled","Brightness up","Brightness down","AYA Space","Back (B in RetroArch)","D-pad / joystick"};
+    static final String[] ACTIONS={"Home","Recent Apps","Back","Notifications","Quick Settings","Disabled","Brightness up","Brightness down","AYA Space","Back (B in RetroArch)","D-pad / joystick","Night mode","Bluetooth"};
     static final int[] GLOBALS={GLOBAL_ACTION_HOME,GLOBAL_ACTION_RECENTS,GLOBAL_ACTION_BACK,
         GLOBAL_ACTION_NOTIFICATIONS,GLOBAL_ACTION_QUICK_SETTINGS,0};
     static final int ORIGINAL=-1, ACTION_PAIR=0;
     // IDs 0..5 and all existing map/output preferences retain their 5.4 meanings.
-    static final int BRIGHTER=6,DIMMER=7,SPACE=8,RETRO_BACK=9,PAD=10,KEY_BASE=1000;
+    static final int BRIGHTER=6,DIMMER=7,SPACE=8,RETRO_BACK=9,PAD=10,NIGHT=11,BLUETOOTH=12,KEY_BASE=1000;
     static boolean brightness(int a){return a==BRIGHTER||a==DIMMER;}
     static int keyIndex(int a){
         for(int i=0;i<CODES.length;i++)if(a==KEY_BASE+CODES[i])return i;
@@ -135,6 +137,90 @@ public class Orange extends AccessibilityService {
             int next=level(value,action);
             return next!=value&&Settings.System.putInt(r,Settings.System.SCREEN_BRIGHTNESS,next);
         }catch(SecurityException denied){return false;}
+    }
+    static final String NIGHT_DISPLAY="night_display_activated";
+    static final String EXTRA_DIM="reduce_bright_colors_activated";
+    static final int[] NIGHT_LEVELS={5,15,30,50};
+    static int nightLevel(Context c){
+        int saved=prefs(c).getInt("nightLevel",5);
+        for(int n:NIGHT_LEVELS)if(saved==n)return n;
+        return 5;
+    }
+    static boolean bluetoothReady(Context c){
+        return c.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+            ==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private void toggleNight(){
+        ContentResolver r=getContentResolver();
+        SharedPreferences p=prefs(this);
+        if(!EditorSession.granted(this)){
+            android.widget.Toast.makeText(this,"Pair Pocket Orange in setup for Night mode",android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try{
+            int nd=Settings.Secure.getInt(r,NIGHT_DISPLAY,0);
+            int ed=Settings.Secure.getInt(r,EXTRA_DIM,0);
+            boolean active=p.getBoolean("nightActive",false)&&(nd==1||ed==1);
+            boolean canBrightness=Settings.System.canWrite(this)
+                &&Settings.System.getInt(r,Settings.System.SCREEN_BRIGHTNESS_MODE,-1)==Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL;
+            if(active){
+                int prevDisplay=p.getInt("nightPrevDisplay",0);
+                int prevDim=p.getInt("nightPrevDim",0);
+                int prevBrightness=p.getInt("nightPrevBrightness",-1);
+                boolean okNd=Settings.Secure.putInt(r,NIGHT_DISPLAY,prevDisplay);
+                boolean okEd=Settings.Secure.putInt(r,EXTRA_DIM,prevDim);
+                if(canBrightness&&prevBrightness>=0&&prevBrightness<=255)
+                    Settings.System.putInt(r,Settings.System.SCREEN_BRIGHTNESS,prevBrightness);
+                p.edit().putBoolean("nightActive",false).apply();
+                android.widget.Toast.makeText(this,okNd||okEd?"Night mode off":"Night mode unavailable",android.widget.Toast.LENGTH_SHORT).show();
+            }else{
+                int prevBrightness=Settings.System.getInt(r,Settings.System.SCREEN_BRIGHTNESS,-1);
+                boolean okNd=Settings.Secure.putInt(r,NIGHT_DISPLAY,1);
+                boolean okEd=Settings.Secure.putInt(r,EXTRA_DIM,1);
+                if(okNd||okEd){
+                    p.edit()
+                        .putInt("nightPrevDisplay",nd)
+                        .putInt("nightPrevDim",ed)
+                        .putInt("nightPrevBrightness",prevBrightness)
+                        .putBoolean("nightActive",true)
+                        .apply();
+                    if(canBrightness)
+                        Settings.System.putInt(r,Settings.System.SCREEN_BRIGHTNESS,nightLevel(this));
+                }
+                String msg=!okNd&&!okEd?"Night mode unavailable":!canBrightness?"Night mode on (manual brightness off)":"Night mode on";
+                android.widget.Toast.makeText(this,msg,android.widget.Toast.LENGTH_SHORT).show();
+            }
+        }catch(SecurityException denied){
+            android.widget.Toast.makeText(this,"Night mode permission needed",android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+    private void toggleBluetooth(){
+        BluetoothManager bm=getSystemService(BluetoothManager.class);
+        BluetoothAdapter bt=bm==null?null:bm.getAdapter();
+        if(bt==null){
+            android.widget.Toast.makeText(this,"Bluetooth unavailable",android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if(!bluetoothReady(this)){
+            android.widget.Toast.makeText(this,"Allow Bluetooth access in Pocket Orange",android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try{
+            int state=bt.getState();
+            if(state==BluetoothAdapter.STATE_TURNING_ON||state==BluetoothAdapter.STATE_TURNING_OFF)return;
+            boolean on=state==BluetoothAdapter.STATE_ON;
+            boolean ok=on?bt.disable():bt.enable();
+            if(ok){
+                android.widget.Toast.makeText(this,on?"Bluetooth off":"Bluetooth on",android.widget.Toast.LENGTH_SHORT).show();
+            }else{
+                // Android 13+ blocks programmatic toggling for apps targeting API 33+.
+                startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        }catch(SecurityException denied){
+            android.widget.Toast.makeText(this,"Allow Bluetooth access in Pocket Orange",android.widget.Toast.LENGTH_SHORT).show();
+        }catch(ActivityNotFoundException unavailable){
+            android.widget.Toast.makeText(this,"Bluetooth settings unavailable",android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
     private void launchSpace(){
         try{
@@ -214,6 +300,8 @@ public class Orange extends AccessibilityService {
             if(brightness(value)){adjust(value,this);return;}
             if(keyIndex(value)>=0){beginKey(this,SystemClock.uptimeMillis(),value-KEY_BASE);return;}
             if(value==PAD){togglePad();return;}
+            if(value==NIGHT){toggleNight();return;}
+            if(value==BLUETOOTH){toggleBluetooth();return;}
             if(value==SPACE){
                 if(pending)release();
                 launchSpace();
