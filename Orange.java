@@ -150,6 +150,34 @@ public class Orange extends AccessibilityService {
         return c.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
             ==android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
+    private static int readSecure(ContentResolver r,String key){
+        try{return Settings.Secure.getInt(r,key,0);}
+        catch(SecurityException denied){
+            android.util.Log.w("PocketOrange","Cannot read secure "+key+": "+denied.getMessage());
+            return -1;
+        }
+    }
+    private static boolean putSecure(ContentResolver r,String key,int value){
+        try{return Settings.Secure.putInt(r,key,value);}
+        catch(SecurityException denied){
+            android.util.Log.w("PocketOrange","Cannot write secure "+key+": "+denied.getMessage());
+            return false;
+        }
+    }
+    private static int readSystem(ContentResolver r,String key){
+        try{return Settings.System.getInt(r,key,-1);}
+        catch(SecurityException denied){
+            android.util.Log.w("PocketOrange","Cannot read system "+key+": "+denied.getMessage());
+            return -1;
+        }
+    }
+    private static boolean putSystem(ContentResolver r,String key,int value){
+        try{return Settings.System.putInt(r,key,value);}
+        catch(SecurityException denied){
+            android.util.Log.w("PocketOrange","Cannot write system "+key+": "+denied.getMessage());
+            return false;
+        }
+    }
     private void toggleNight(){
         ContentResolver r=getContentResolver();
         SharedPreferences p=prefs(this);
@@ -157,41 +185,45 @@ public class Orange extends AccessibilityService {
             android.widget.Toast.makeText(this,"Pair Pocket Orange in setup for Night mode",android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
-        try{
-            int nd=Settings.Secure.getInt(r,NIGHT_DISPLAY,0);
-            int ed=Settings.Secure.getInt(r,EXTRA_DIM,0);
-            boolean active=p.getBoolean("nightActive",false)&&(nd==1||ed==1);
-            boolean canBrightness=Settings.System.canWrite(this)
-                &&Settings.System.getInt(r,Settings.System.SCREEN_BRIGHTNESS_MODE,-1)==Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL;
-            if(active){
-                int prevDisplay=p.getInt("nightPrevDisplay",0);
-                int prevDim=p.getInt("nightPrevDim",0);
-                int prevBrightness=p.getInt("nightPrevBrightness",-1);
-                boolean okNd=Settings.Secure.putInt(r,NIGHT_DISPLAY,prevDisplay);
-                boolean okEd=Settings.Secure.putInt(r,EXTRA_DIM,prevDim);
-                if(canBrightness&&prevBrightness>=0&&prevBrightness<=255)
-                    Settings.System.putInt(r,Settings.System.SCREEN_BRIGHTNESS,prevBrightness);
-                p.edit().putBoolean("nightActive",false).apply();
-                android.widget.Toast.makeText(this,okNd||okEd?"Night mode off":"Night mode unavailable",android.widget.Toast.LENGTH_SHORT).show();
-            }else{
-                int prevBrightness=Settings.System.getInt(r,Settings.System.SCREEN_BRIGHTNESS,-1);
-                boolean okNd=Settings.Secure.putInt(r,NIGHT_DISPLAY,1);
-                boolean okEd=Settings.Secure.putInt(r,EXTRA_DIM,1);
-                if(okNd||okEd){
-                    p.edit()
-                        .putInt("nightPrevDisplay",nd)
-                        .putInt("nightPrevDim",ed)
-                        .putInt("nightPrevBrightness",prevBrightness)
-                        .putBoolean("nightActive",true)
-                        .apply();
-                    if(canBrightness)
-                        Settings.System.putInt(r,Settings.System.SCREEN_BRIGHTNESS,nightLevel(this));
-                }
-                String msg=!okNd&&!okEd?"Night mode unavailable":!canBrightness?"Night mode on (manual brightness off)":"Night mode on";
-                android.widget.Toast.makeText(this,msg,android.widget.Toast.LENGTH_SHORT).show();
+        int nd=readSecure(r,NIGHT_DISPLAY);
+        int ed=readSecure(r,EXTRA_DIM);
+        // Fall back to saved state when Android 12 blocks reading non-@Readable secure keys.
+        boolean unreadable=nd<0||ed<0;
+        boolean active=p.getBoolean("nightActive",false)&&(unreadable||nd==1||ed==1);
+        boolean canBrightness=Settings.System.canWrite(this)
+            &&readSystem(r,Settings.System.SCREEN_BRIGHTNESS_MODE)==Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL;
+        if(active){
+            int prevDisplay=Math.max(0,p.getInt("nightPrevDisplay",0));
+            int prevDim=Math.max(0,p.getInt("nightPrevDim",0));
+            int prevBrightness=p.getInt("nightPrevBrightness",-1);
+            boolean okNd=putSecure(r,NIGHT_DISPLAY,prevDisplay);
+            boolean okEd=putSecure(r,EXTRA_DIM,prevDim);
+            boolean okBright=canBrightness&&prevBrightness>=0&&prevBrightness<=255
+                &&putSystem(r,Settings.System.SCREEN_BRIGHTNESS,prevBrightness);
+            p.edit().putBoolean("nightActive",false).apply();
+            String msg=okNd&&okEd?"Night mode off":okNd?"Night mode off (Extra Dim blocked)":
+                okEd?"Night mode off (Night Light blocked)":okBright?"Brightness restored (display blocked)":"Night mode write blocked";
+            android.widget.Toast.makeText(this,msg,android.widget.Toast.LENGTH_SHORT).show();
+        }else{
+            int prevBrightness=readSystem(r,Settings.System.SCREEN_BRIGHTNESS);
+            boolean okNd=putSecure(r,NIGHT_DISPLAY,1);
+            boolean okEd=putSecure(r,EXTRA_DIM,1);
+            boolean okBright=canBrightness&&putSystem(r,Settings.System.SCREEN_BRIGHTNESS,nightLevel(this));
+            if(okNd||okEd||okBright){
+                p.edit()
+                    .putInt("nightPrevDisplay",Math.max(0,nd))
+                    .putInt("nightPrevDim",Math.max(0,ed))
+                    .putInt("nightPrevBrightness",prevBrightness)
+                    .putBoolean("nightActive",true)
+                    .apply();
             }
-        }catch(SecurityException denied){
-            android.widget.Toast.makeText(this,"Night mode permission needed",android.widget.Toast.LENGTH_SHORT).show();
+            String msg;
+            if(okNd&&okEd)msg=canBrightness?"Night mode on":"Night mode on (manual brightness off)";
+            else if(okNd)msg="Night mode on (Extra Dim blocked)";
+            else if(okEd)msg="Night mode on (Night Light blocked)";
+            else if(okBright)msg="Dimmed only (Night/Extra Dim blocked)";
+            else msg="Night mode write blocked";
+            android.widget.Toast.makeText(this,msg,android.widget.Toast.LENGTH_SHORT).show();
         }
     }
     private void toggleBluetooth(){
